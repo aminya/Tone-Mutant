@@ -49,6 +49,25 @@ class NativeImage:
         return [(offset, left, right) for offset, (left, right) in
                 enumerate(zip(self.payload, other)) if left != right]
 
+    def compare_payload_region(self, other: bytes, bulk_offset: int = 0) -> dict:
+        """Compare at an explicit alignment, including unequal image lengths.
+
+        A positive offset aligns native byte zero with that offset in the bulk
+        image; a negative offset skips bytes at the start of the native payload.
+        Unmatched bytes are reported separately rather than silently discarded.
+        """
+        if type(bulk_offset) is not int or not -len(self.payload) < bulk_offset < len(other):
+            raise ValueError("Alignment has no overlapping bytes")
+        native_start = max(0, -bulk_offset)
+        bulk_start = max(0, bulk_offset)
+        compared = min(len(self.payload) - native_start, len(other) - bulk_start)
+        differences = [(native_start + index, bulk_start + index, self.payload[native_start + index],
+                        other[bulk_start + index]) for index in range(compared)
+                       if self.payload[native_start + index] != other[bulk_start + index]]
+        return {"native_start": native_start, "bulk_start": bulk_start, "compared": compared,
+                "native_unmatched": len(self.payload) - compared, "bulk_unmatched": len(other) - compared,
+                "differences": differences}
+
     @property
     def source_model(self) -> str:
         return self.header[4:12].decode("ascii", errors="replace").rstrip("\x00 ")

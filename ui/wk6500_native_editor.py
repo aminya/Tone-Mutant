@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QRegularExpression
 from PySide6.QtGui import QRegularExpressionValidator
-from PySide6.QtWidgets import (QFileDialog, QFormLayout, QGridLayout, QLabel, QMessageBox,
+from PySide6.QtWidgets import (QFileDialog, QFormLayout, QGridLayout, QInputDialog, QLabel, QMessageBox,
                                QLineEdit, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget)
 
 from services.wk6500_native import NativeImage, TONE_DSP_OFFSET, TONE_FIELDS
@@ -184,10 +184,25 @@ class WK6500NativeEditor(QWidget):
             expected = 3 if self.image.kind == "TN7" else 19
             if backup["category"] != expected:
                 raise ValueError("Backup and native file have different categories")
-            differences = self.image.compare_payload(backup["image"])
-            detail = "\n".join(f"{offset:02X}: {native:02X} → {bulk:02X}"
-                               for offset, native, bulk in differences)
-            QMessageBox.information(self, tr("Payload comparison"), detail or tr("Payloads are identical"))
+            bulk = backup["image"]
+            native = bytes(self.image.payload)
+            suggested = bulk.find(native)
+            if suggested < 0:
+                partial = native.find(bulk)
+                suggested = -partial if partial >= 0 else 0
+            alignment, confirmed = QInputDialog.getInt(
+                self, tr("Payload alignment"),
+                tr("Bulk offset aligned with native byte zero (negative skips native bytes):"),
+                suggested, -len(native) + 1, len(bulk) - 1)
+            if not confirmed:
+                return
+            comparison = self.image.compare_payload_region(bulk, alignment)
+            summary = tr("Compared {} bytes; native unmatched: {}; bulk unmatched: {}.").format(
+                comparison["compared"], comparison["native_unmatched"], comparison["bulk_unmatched"])
+            detail = "\n".join(f"native {n:02X}, bulk {b:02X}: {left:02X} → {right:02X}"
+                               for n, b, left, right in comparison["differences"])
+            QMessageBox.information(self, tr("Payload comparison"),
+                                    summary + "\n" + (detail or tr("No differences in the overlapping region.")))
         except (OSError, ValueError) as error:
             QMessageBox.warning(self, tr("Unable to compare"), str(error))
 

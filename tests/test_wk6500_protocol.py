@@ -162,17 +162,19 @@ class WK6500ProtocolTests(unittest.TestCase):
             path = Path(directory) / "destination.json"
             calls = []
             source = make_backup(3, 0, b"new-image")
+            state = [b"old-image"]
 
             def read(category, slot):
                 calls.append("read")
-                return b"old-image"
+                return state[0]
 
             def write(category, slot, image):
                 self.assertEqual(parse_backup(path.read_text(encoding="utf-8"))["image"], b"old-image")
                 calls.append("write")
+                state[0] = image
 
             restore_with_backup(source, 3, 2, path, read, write)
-            self.assertEqual(calls, ["read", "write"])
+            self.assertEqual(calls, ["read", "write", "read"])
             with self.assertRaises(FileExistsError):
                 restore_with_backup(source, 3, 2, path, read, write)
             self.assertEqual(calls[-1], "read")
@@ -193,6 +195,65 @@ class WK6500ProtocolTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 restore_with_backup(source, 3, 0, path, lambda *_: b"short", lambda *args: writes.append(args))
             self.assertEqual(writes, [])
+
+    def test_restore_reports_verification_failure_and_keeps_backup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "destination.json"
+            reads = []
+            writes = []
+
+            def read(category, slot):
+                reads.append((category, slot))
+                return b"old-image"
+
+            with self.assertRaisesRegex(ValueError, "verification"):
+                restore_with_backup(make_backup(3, 0, b"new-image"), 3, 0, path,
+                                    read, lambda *args: writes.append(args))
+            self.assertEqual(len(writes), 1)
+            self.assertEqual(len(reads), 2)
+            self.assertEqual(parse_backup(path.read_text(encoding="utf-8"))["image"], b"old-image")
+
+    def test_full_backup_first_restore_against_simulated_instrument(self):
+        class Instrument:
+            def __init__(self, image):
+                self.image = image
+                self.incoming = []
+                self.outgoing = []
+                self.uploaded = bytearray()
+
+            def send(self, wire):
+                packet = decode_packet(wire)
+                if packet.action == 8:
+                    self.incoming.append(encode_session(10, 0, 0, 0))
+                    self.uploaded.clear()
+                elif packet.action == 4:
+                    self.outgoing = [self.image[i:i + 128] for i in range(0, len(self.image), 128)]
+                    self.incoming.append(encode_bulk_data(3, 2, 2, self.outgoing.pop(0)))
+                elif packet.action == 10:
+                    self.incoming.append(encode_bulk_data(3, 2, 2, self.outgoing.pop(0))
+                                         if self.outgoing else encode_session(13, 3, 2, 2))
+                elif packet.action == 5:
+                    self.uploaded.extend(packet.image)
+                    self.incoming.append(encode_session(10, 3, 2, 2))
+                elif packet.action == 13:
+                    self.image = bytes(self.uploaded)
+
+            def receive(self, timeout):
+                if not self.incoming:
+                    raise TimeoutError("No simulated message")
+                return self.incoming.pop(0)
+
+        original = bytes(range(168))
+        replacement = bytes(reversed(original))
+        instrument = Instrument(original)
+        source = make_backup(3, 0, replacement)
+        with tempfile.TemporaryDirectory() as directory:
+            backup = Path(directory) / "before.json"
+            restore_with_backup(source, 3, 2, backup,
+                                lambda category, slot: download(instrument.send, instrument.receive, category, 2, slot),
+                                lambda category, slot, image: upload(instrument.send, instrument.receive, category, 2, slot, image))
+            self.assertEqual(parse_backup(backup.read_text(encoding="utf-8"))["image"], original)
+            self.assertEqual(instrument.image, replacement)
 
     def test_diagnostic_entrypoint_exposes_subcommands(self):
         result = subprocess.run([sys.executable, "-m", "tools.wk6500_diagnostics", "--help"],

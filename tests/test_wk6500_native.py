@@ -77,6 +77,27 @@ class NativeToneTests(unittest.TestCase):
         bulk[22] = 127
         self.assertEqual(image.compare_payload(bytes(bulk)), [(22, 22, 127)])
 
+    def test_comparison_supports_different_lengths_and_explicit_alignment(self):
+        header = bytearray(276)
+        header[:4] = b"TN7F"
+        header[12] = 84
+        payload = bytes(range(84))
+        image = NativeImage.parse(bytes(header) + payload)
+        comparison = image.compare_payload_region(b"xx" + payload + b"zz", bulk_offset=2)
+        self.assertEqual(comparison["compared"], 84)
+        self.assertEqual(comparison["differences"], [])
+        self.assertEqual(comparison["native_unmatched"], 0)
+        self.assertEqual(comparison["bulk_unmatched"], 4)
+        comparison = image.compare_payload_region(payload[:10], bulk_offset=0)
+        self.assertEqual(comparison["compared"], 10)
+        self.assertEqual(comparison["native_unmatched"], 74)
+        comparison = image.compare_payload_region(payload[4:], bulk_offset=-4)
+        self.assertEqual(comparison["compared"], 80)
+        self.assertEqual(comparison["differences"], [])
+        self.assertEqual(comparison["native_unmatched"], 4)
+        with self.assertRaises(ValueError):
+            image.compare_payload_region(payload, bulk_offset=84)
+
     def test_editor_changes_raw_tone_and_dsp_without_touching_header(self):
         app = QApplication.instance() or QApplication([])
         header = bytearray(276)

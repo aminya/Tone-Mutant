@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import queue
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -65,6 +66,12 @@ def restore_with_backup(source: str, category: int, slot: int, backup_path: Path
     if saved["image"] != current or saved["category"] != category or saved["slot"] != slot:
         raise ValueError("Destination backup could not be verified")
     write(category, slot, parsed["image"])
+    try:
+        restored = read(category, slot)
+    except Exception as error:
+        raise RuntimeError(f"Restore verification could not read the destination; backup retained at {backup_path}") from error
+    if restored != parsed["image"]:
+        raise ValueError(f"Restore verification failed; destination backup retained at {backup_path}")
 
 
 class MidiConnection:
@@ -103,6 +110,8 @@ class MidiConnection:
 
     def write(self, category, slot, image):
         upload(self.send, self.receive, category, 2, slot, image)
+        # Match the existing transfer service's post-session settle interval.
+        time.sleep(0.3)
 
 
 def main() -> int:
