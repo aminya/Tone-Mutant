@@ -79,7 +79,7 @@ class Core(QObject):
     # Synchronize by reading the existing ports; do not destroy the active callback.
     @Slot()
     def synchronize_tone_with_synth(self):
-        if self._closing or self._syncing:
+        if self._closing or self._syncing or self.tone.synthesizer_model == constants.WK_6500:
             return
         self._syncing = True
         try:
@@ -122,7 +122,7 @@ class Core(QObject):
 
     @Slot(int)
     def schedule_autosynchronize(self, milliseconds=350):
-        if not self._closing:
+        if not self._closing and self.tone.synthesizer_model != constants.WK_6500:
             self.autosync_timer.start(milliseconds)
 
     def shutdown(self):

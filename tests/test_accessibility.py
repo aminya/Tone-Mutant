@@ -194,6 +194,21 @@ class AccessibilityTests(unittest.TestCase):
         self.assertEqual(window.status_bar.styleSheet(), "")
         self.assertEqual(window.status_history.text(), "Error: Example error")
         window.status_bar.clearMessage()
+    def test_wk6500_mode_hides_ctx_controls_and_can_switch_back(self):
+        self.window.core.tone.configure_model(constants.WK_6500)
+        self.window.reload_menu_bar()
+        self.window.apply_device_mode()
+        try:
+            self.assertTrue(self.window.wk6500_panel.isVisible())
+            self.assertFalse(self.window.central_widget.isVisible())
+            self.assertFalse(self.window.main_toolbar.isEnabled())
+            self.assertTrue(all(not action.isEnabled() for action in self.window.control_actions))
+        finally:
+            self.window.core.tone.configure_model(constants.CTX_3000_5000)
+            self.window.reload_menu_bar()
+            self.window.apply_device_mode()
+        self.assertTrue(self.window.central_widget.isVisible())
+        self.assertTrue(self.window.main_toolbar.isEnabled())
 
     def test_action_menu_survives_settings_reload(self):
         self.window.reload_menu_bar()

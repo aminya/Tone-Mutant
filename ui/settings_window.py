@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QWidget, QLabel, QComboBox, QGridLayout, QHBoxLayo
 
 from constants import constants
 from constants.constants import DEFAULT_MIDI_IN_PORT, DEFAULT_MIDI_OUT_PORT, DEFAULT_SYNTH_MODEL, CTX_3000_5000, \
-    CTX_700_800, CTX_8000IN_9000IN
+    CTX_700_800, CTX_8000IN_9000IN, WK_6500
 from utils.utils import resource_path
 from ui.accessibility import enable_escape_to_close
 
@@ -32,7 +32,7 @@ class SettingsWindow(QWidget):
         self.language = next((code for _, code in available_languages()
                               if code.casefold() == configured_language.casefold()), 'en')
 
-        self.synth_models = [CTX_3000_5000, CTX_8000IN_9000IN, CTX_700_800]
+        self.synth_models = [CTX_3000_5000, CTX_8000IN_9000IN, CTX_700_800, WK_6500]
         self.input_ports = rtmidi2.MidiIn().ports
         self.output_ports = rtmidi2.MidiOut().ports
         self.expert_mode_values = ["OFF", "ON"]
@@ -130,6 +130,8 @@ class SettingsWindow(QWidget):
         with open(constants.CONFIG_FILENAME, 'w', encoding='utf-8') as cfg_file:
             self.cfg.write(cfg_file)
 
+        self.core.tone.configure_model(self.synthesizer_model_combo.currentData())
+
         try:
             self.core.close_midi_ports()
             self.core.open_midi_ports()
@@ -138,8 +140,10 @@ class SettingsWindow(QWidget):
 
         if is_synth_model_changed:
             self.core.main_window.reload_menu_bar()
-            self._refresh_instrument_list()
-            self.core.main_window.top_widget.populate_all_tone_combos()
+            self.core.main_window.apply_device_mode()
+            if self.synthesizer_model_combo.currentData() != WK_6500:
+                self._refresh_instrument_list()
+                self.core.main_window.top_widget.populate_all_tone_combos()
 
         if is_expert_mode_changed:
             self.core.main_window.reload_menu_bar()
