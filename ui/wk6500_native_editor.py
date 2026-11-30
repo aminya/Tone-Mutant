@@ -4,9 +4,11 @@ from pathlib import Path
 
 from PySide6.QtCore import QRegularExpression
 from PySide6.QtGui import QRegularExpressionValidator
-from PySide6.QtWidgets import (QFileDialog, QFormLayout, QGridLayout, QInputDialog, QLabel, QMessageBox,
-                               QLineEdit, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFormLayout, QGridLayout, QInputDialog,
+                               QLabel, QMessageBox, QLineEdit, QPushButton, QScrollArea, QSpinBox, QVBoxLayout,
+                               QWidget)
 
+from constants.wk6500_dsp import DSP_ALGORITHM_IDS, DSP_SCHEMAS
 from services.wk6500_native import NativeImage, TONE_DSP_OFFSET, TONE_FIELDS
 from ui.i18n import tr
 
@@ -17,9 +19,11 @@ class WK6500NativeEditor(QWidget):
         self.image = None
         self.source = None
         self.loading = False
+        self.candidate_offsets = {}
         layout = QVBoxLayout(self)
         warning = QLabel(tr("Experimental offline format editing: WK-6500 compatibility and checksums are not verified. "
-                            "Values below are raw bytes; save a separate copy and retain your original."))
+                            "Values default to raw bytes; optional candidate interpretations are unverified. "
+                            "Save a separate copy and retain your original."))
         warning.setWordWrap(True)
         layout.addWidget(warning)
         buttons = QGridLayout()
@@ -41,6 +45,19 @@ class WK6500NativeEditor(QWidget):
         layout.addWidget(scroll)
         self.tone_controls = {}
         self.dsp_controls = {}
+        self.tone_labels = {}
+        self.dsp_labels = {}
+        self.candidate_mode = QCheckBox(tr("Show candidate tone values (unverified)"), self)
+        self.candidate_mode.setAccessibleDescription(tr(
+            "Opt-in candidate interpretation. Out-of-range bytes stay raw; meanings are not hardware verified."
+        ))
+        self.form.addRow(self.candidate_mode)
+        self.dsp_schema = QComboBox(self)
+        self.dsp_schema.setAccessibleName(tr("DSP parameter reference"))
+        self.dsp_schema.addItem(tr("Select a DSP reference (does not change the file)"), None)
+        for number, schema in DSP_SCHEMAS.items():
+            self.dsp_schema.addItem(f"{number:02d}: {schema['name']} (ID {DSP_ALGORITHM_IDS[number]:02X})", number)
+        self.form.addRow(tr("DSP parameter reference"), self.dsp_schema)
         self.tone_name = self._add_name(tr("Tone name"), False)
         self.dsp_name = self._add_name(tr("DSP name"), True)
         # Candidate fields from the WK-7600 source, exposed as raw bytes so no
@@ -61,6 +78,8 @@ class WK6500NativeEditor(QWidget):
                              (33, "rotary on value (WK-7600 candidate)"),
                              (34, "rotary off value (WK-7600 candidate)")):
             self._add_control(self.dsp_controls, offset, f"DSP {name} (byte {offset})", True)
+        self.candidate_mode.toggled.connect(self._refresh_candidate_fields)
+        self.dsp_schema.currentIndexChanged.connect(self._update_dsp_reference)
         self._set_controls_enabled(False)
 
     def _add_control(self, controls, offset, label, dsp):
@@ -68,8 +87,11 @@ class WK6500NativeEditor(QWidget):
         control.setRange(0, 255)
         control.setAccessibleName(tr(label))
         control.valueChanged.connect(lambda value, index=offset, is_dsp=dsp: self._change(index, value, is_dsp))
-        self.form.addRow(tr(label), control)
+        field_label = QLabel(tr(label))
+        field_label.setBuddy(control)
+        self.form.addRow(field_label, control)
         controls[offset] = control
+        (self.dsp_labels if dsp else self.tone_labels)[offset] = field_label
 
     def _add_name(self, label, dsp):
         field = QLineEdit(self)
@@ -98,10 +120,54 @@ class WK6500NativeEditor(QWidget):
         if self.loading or self.image is None:
             return
         target = offset + (TONE_DSP_OFFSET if dsp and self.image.kind == "TN7" else 0)
-        self.image.payload[target] = value
+        self.image.payload[target] = value + (self.candidate_offsets.get(offset, 0) if not dsp else 0)
+
+    def _refresh_candidate_fields(self):
+        if self.image is None or self.image.kind != "TN7":
+            self.candidate_offsets.clear()
+            return
+        self.loading = True
+        try:
+            self.candidate_offsets.clear()
+            for name, (offset, minimum, maximum, bias) in TONE_FIELDS.items():
+                control = self.tone_controls[offset]
+                raw = self.image.payload[offset]
+                use_candidate = self.candidate_mode.isChecked() and minimum <= raw - bias <= maximum
+                if use_candidate:
+                    control.setRange(minimum, maximum)
+                    control.setValue(raw - bias)
+                    self.candidate_offsets[offset] = bias
+                    label = f"Tone {name} (candidate, byte {offset})"
+                    description = tr("Candidate interpretation; not verified on WK-6500.")
+                else:
+                    control.setRange(0, 255)
+                    control.setValue(raw)
+                    label = f"Tone {name} (raw byte {offset})"
+                    description = tr("Raw native byte; no candidate conversion applied.")
+                self.tone_labels[offset].setText(tr(label))
+                control.setAccessibleName(tr(label))
+                control.setAccessibleDescription(description)
+        finally:
+            self.loading = False
+
+    def _update_dsp_reference(self):
+        schema = DSP_SCHEMAS.get(self.dsp_schema.currentData(), {})
+        parameters = {item["number"]: item["name"] for item in schema.get("parameters", [])}
+        for number in range(1, 9):
+            offset = 19 + number
+            name = parameters.get(number)
+            label = f"DSP parameter {number} (byte {offset})"
+            if name:
+                label += f": {name}"
+            self.dsp_labels[offset].setText(tr(label))
+            self.dsp_controls[offset].setAccessibleName(tr(label))
+            self.dsp_controls[offset].setAccessibleDescription(tr(
+                "Name is a manual reference only. Native byte scaling and WK-6500 compatibility are unverified."
+            ))
 
     def set_image(self, image):
         self.image = image
+        self.candidate_offsets.clear()
         self.loading = True
         try:
             self.tone_name.setEnabled(image.kind == "TN7")
@@ -112,6 +178,7 @@ class WK6500NativeEditor(QWidget):
             self.dsp_name.setText(bytes(image.payload[dsp_start:dsp_start + 16]).decode("ascii", errors="replace").rstrip(" \x00"))
             for offset, control in self.tone_controls.items():
                 control.setEnabled(image.kind == "TN7")
+                control.setRange(0, 255)
                 control.setValue(image.payload[offset] if image.kind == "TN7" else 0)
             for offset, control in self.dsp_controls.items():
                 control.setEnabled(True)
@@ -119,6 +186,8 @@ class WK6500NativeEditor(QWidget):
                 control.setValue(image.payload[target])
         finally:
             self.loading = False
+        self.candidate_mode.setEnabled(image.kind == "TN7")
+        self._refresh_candidate_fields()
         self.info.setText(tr("Source model: {}. Candidate format; not hardware verified.").format(image.source_model))
 
     def open_file(self):
