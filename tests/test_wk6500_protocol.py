@@ -7,7 +7,7 @@ from pathlib import Path
 
 from services.wk6500_protocol import Address, decode_packet, decode_parameter_items, encode_bulk_data, encode_parameter_request, encode_parameter_send, encode_session
 from services.wk6500_bulk import download, upload
-from tools.wk6500_probe import discovery_queries, response_matches
+from tools.wk6500_probe import discovery_queries, response_matches, validate_port_selection
 from tools.wk6500_backup import make_backup, parse_backup, restore_with_backup
 from tools.wk6500_metadata import decode_metadata, metadata_sequence
 
@@ -87,6 +87,12 @@ class WK6500ProtocolTests(unittest.TestCase):
         self.assertEqual(decode_parameter_items(correct.data, 8, 1), [255])
         with self.assertRaises(ValueError):
             decode_parameter_items(b"\x7f\x02", 8, 1)
+
+    def test_expected_port_names_reject_reordered_ports_before_open(self):
+        self.assertEqual(validate_port_selection(["input A"], ["output B"], 0, 0,
+                                                 "input A", "output B"), ("input A", "output B"))
+        with self.assertRaises(ValueError):
+            validate_port_selection(["different input"], ["output B"], 0, 0, "input A", "output B")
 
     def test_handshake_download_reassembles_chunks_and_sends_ack(self):
         class Instrument:

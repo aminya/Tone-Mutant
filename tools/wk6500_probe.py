@@ -50,14 +50,26 @@ def response_matches(query: Query, packet: Packet) -> bool:
     return True
 
 
-def run_probe(input_index: int, output_index: int, queries: list[Query], timeout: float) -> dict:
+def validate_port_selection(inputs, outputs, input_index: int, output_index: int,
+                            expected_input: str | None = None, expected_output: str | None = None):
+    if not 0 <= input_index < len(inputs) or not 0 <= output_index < len(outputs):
+        raise ValueError("Port index is out of range; use --list to inspect available ports")
+    input_name, output_name = inputs[input_index], outputs[output_index]
+    if ((expected_input is not None and input_name != expected_input) or
+            (expected_output is not None and output_name != expected_output)):
+        raise ValueError("Selected MIDI port names changed; operation cancelled")
+    return input_name, output_name
+
+
+def run_probe(input_index: int, output_index: int, queries: list[Query], timeout: float,
+              expected_input: str | None = None, expected_output: str | None = None) -> dict:
     midi_in = rtmidi2.MidiIn()
     midi_out = rtmidi2.MidiOut()
-    if not 0 <= input_index < len(midi_in.ports) or not 0 <= output_index < len(midi_out.ports):
-        raise ValueError("Port index is out of range; use --list to inspect available ports")
+    input_name, output_name = validate_port_selection(midi_in.ports, midi_out.ports, input_index, output_index,
+                                                      expected_input, expected_output)
     inbox = queue.Queue()
     report = {"timestamp_utc": datetime.now(timezone.utc).isoformat(),
-              "input": midi_in.ports[input_index], "output": midi_out.ports[output_index],
+              "input": input_name, "output": output_name,
               "scope": "read-only candidate addresses; no hardware behavior is assumed", "queries": []}
     try:
         midi_in.ignore_types(midi_sysex=False, midi_time=True, midi_sense=True)
@@ -103,6 +115,8 @@ def main() -> int:
     parser.add_argument("--list", action="store_true", help="List available MIDI ports")
     parser.add_argument("--input", type=int, help="MIDI input port index from --list")
     parser.add_argument("--output", type=int, help="MIDI output port index from --list")
+    parser.add_argument("--input-name", help="Require the input index to retain this exact name")
+    parser.add_argument("--output-name", help="Require the output index to retain this exact name")
     parser.add_argument("--scan", action="store_true", help="Request additional read-only candidate addresses")
     parser.add_argument("--memory", type=int, default=0, choices=range(3))
     parser.add_argument("--set", dest="parameter_set", type=int, default=0)
@@ -118,7 +132,8 @@ def main() -> int:
     if not 0 <= args.parameter_set < 16384 or not 0.1 <= args.timeout <= 10:
         parser.error("--set must be 0–16383 and --timeout must be 0.1–10 seconds")
     queries = discovery_queries(args.memory, args.parameter_set, args.part)
-    report = run_probe(args.input, args.output, queries if args.scan else queries[:1], args.timeout)
+    report = run_probe(args.input, args.output, queries if args.scan else queries[:1], args.timeout,
+                       args.input_name, args.output_name)
     result = json.dumps(report, indent=2)
     if args.log:
         args.log.write_text(result + "\n", encoding="utf-8")

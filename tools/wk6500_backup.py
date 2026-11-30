@@ -17,7 +17,7 @@ from pathlib import Path
 import rtmidi2
 
 from services.wk6500_bulk import download, upload
-from tools.wk6500_probe import discovery_queries, run_probe
+from tools.wk6500_probe import discovery_queries, run_probe, validate_port_selection
 
 FORMAT = "Tone Mutant WK-6500 opaque backup v1"
 
@@ -75,12 +75,13 @@ def restore_with_backup(source: str, category: int, slot: int, backup_path: Path
 
 
 class MidiConnection:
-    def __init__(self, input_index: int, output_index: int):
+    def __init__(self, input_index: int, output_index: int,
+                 expected_input: str | None = None, expected_output: str | None = None):
         self.input = rtmidi2.MidiIn()
         self.output = rtmidi2.MidiOut()
         self.inbox = queue.Queue()
-        if not 0 <= input_index < len(self.input.ports) or not 0 <= output_index < len(self.output.ports):
-            raise ValueError("Port index is out of range")
+        validate_port_selection(self.input.ports, self.output.ports, input_index, output_index,
+                                expected_input, expected_output)
         self.input.ignore_types(midi_sysex=False, midi_time=True, midi_sense=True)
         self.input.callback = lambda message, timestamp: self.inbox.put(bytes(message))
         self.input.open_port(input_index)
@@ -119,6 +120,8 @@ def main() -> int:
     parser.add_argument("operation", choices=("backup", "restore"))
     parser.add_argument("--input", required=True, type=int)
     parser.add_argument("--output", required=True, type=int)
+    parser.add_argument("--input-name", help="Require the input index to retain this exact name")
+    parser.add_argument("--output-name", help="Require the output index to retain this exact name")
     parser.add_argument("--kind", required=True, choices=("tone", "dsp"))
     parser.add_argument("--slot", required=True, type=int, help="1–10 for tones; 1–100 for DSP")
     parser.add_argument("--file", required=True, type=Path, help="Backup output or source JSON file")
@@ -132,10 +135,11 @@ def main() -> int:
     source = args.file.read_text(encoding="utf-8") if args.operation == "restore" else None
     if source is not None:
         parse_backup(source)
-    identity = run_probe(args.input, args.output, discovery_queries(0, 0, 16)[:1], 2.0)
+    identity = run_probe(args.input, args.output, discovery_queries(0, 0, 16)[:1], 2.0,
+                         args.input_name, args.output_name)
     if identity.get("stopped"):
         raise RuntimeError(identity["stopped"])
-    connection = MidiConnection(args.input, args.output)
+    connection = MidiConnection(args.input, args.output, args.input_name, args.output_name)
     try:
         if args.operation == "backup":
             _write_new(args.file, make_backup(category, args.slot - 1, connection.read(category, args.slot - 1)))

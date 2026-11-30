@@ -18,6 +18,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=int)
     parser.add_argument("--output", required=True, type=int)
+    parser.add_argument("--input-name", help="Require the input index to retain this exact name")
+    parser.add_argument("--output-name", help="Require the output index to retain this exact name")
     parser.add_argument("--category", required=True, type=lambda x: int(x, 0))
     parser.add_argument("--memory", required=True, type=int)
     parser.add_argument("--set", dest="parameter_set", type=int, default=0)
@@ -43,10 +45,11 @@ def main() -> int:
             request = encode_parameter_request(address, args.index, args.count)
         except ValueError as error:
             parser.error(str(error))
-    identity = run_probe(args.input, args.output, discovery_queries(0, 0, 16)[:1], args.timeout)
+    identity = run_probe(args.input, args.output, discovery_queries(0, 0, 16)[:1], args.timeout,
+                         args.input_name, args.output_name)
     if identity.get("stopped"):
         raise RuntimeError(identity["stopped"])
-    connection = MidiConnection(args.input, args.output)
+    connection = MidiConnection(args.input, args.output, args.input_name, args.output_name)
     result = {"sent": request.hex(" ").upper(), "received": [],
               "scope": "experimental parameter address; hardware behavior unverified"}
     try:
