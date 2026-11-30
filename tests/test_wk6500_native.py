@@ -1,0 +1,82 @@
+import unittest
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from PySide6.QtWidgets import QApplication
+from services.wk6500_native import NativeImage
+from ui.wk6500_native_editor import WK6500NativeEditor
+
+
+class NativeToneTests(unittest.TestCase):
+    def test_source_selftest_exercises_wk_mode(self):
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "report.json"
+            subprocess.run([sys.executable, "main.py", "--self-test", str(report)], check=True, timeout=30)
+            self.assertTrue(json.loads(report.read_text(encoding="utf-8"))["wk6500_mode"])
+
+    def test_tone_round_trip_and_edit_preserve_header_unknown_and_trailer(self):
+        header = bytearray(276)
+        header[:4] = b"TN7F"
+        header[12] = 84
+        payload = bytearray(range(84))
+        payload[22] = 64
+        original = bytes(header + payload + b"unknown trailer")
+        image = NativeImage.parse(original)
+        self.assertEqual(image.to_bytes(), original)
+        self.assertEqual(image.tone_parameter("attack"), 0)
+        image.set_tone_parameter("attack", -5)
+        result = image.to_bytes()
+        self.assertEqual(result[:298], original[:298])
+        self.assertEqual(result[298], 59)
+        self.assertEqual(result[299:], original[299:])
+
+    def test_dsp_extract_and_replace_only_touches_embedded_region(self):
+        header = bytearray(276)
+        header[:4] = b"TN7F"
+        header[12] = 84
+        image = NativeImage.parse(bytes(header + bytearray(range(84))))
+        self.assertEqual(image.embedded_dsp(), bytes(range(34, 70)))
+        image.replace_embedded_dsp(bytes([7] * 36))
+        self.assertEqual(image.embedded_dsp(), bytes([7] * 36))
+        self.assertEqual(image.payload[70:], bytes(range(70, 84)))
+
+    def test_invalid_container_and_out_of_range_edits_are_rejected(self):
+        with self.assertRaises(ValueError):
+            NativeImage.parse(b"TN7F")
+        header = bytearray(276)
+        header[:4] = b"DS7F"
+        header[12] = 36
+        image = NativeImage.parse(bytes(header + bytearray(36)))
+        with self.assertRaises(ValueError):
+            image.set_dsp_parameter(0, 128)
+        with self.assertRaises(ValueError):
+            image.tone_parameter("attack")
+
+    def test_comparison_reports_offsets_and_preserves_original_bytes(self):
+        header = bytearray(276)
+        header[:4] = b"TN7F"
+        header[12] = 84
+        image = NativeImage.parse(bytes(header + bytearray(range(84))))
+        bulk = bytearray(range(84))
+        bulk[22] = 127
+        self.assertEqual(image.compare_payload(bytes(bulk)), [(22, 22, 127)])
+
+    def test_editor_changes_raw_tone_and_dsp_without_touching_header(self):
+        app = QApplication.instance() or QApplication([])
+        header = bytearray(276)
+        header[:4] = b"TN7F"
+        header[12] = 84
+        editor = WK6500NativeEditor()
+        editor.set_image(NativeImage.parse(bytes(header + bytearray(84))))
+        editor.tone_controls[22].setValue(45)
+        editor.dsp_controls[20].setValue(99)
+        editor.tone_name.setText("Test tone")
+        editor.tone_name.editingFinished.emit()
+        self.assertEqual(editor.image.to_bytes()[:276], bytes(header))
+        self.assertEqual(editor.image.payload[22], 45)
+        self.assertEqual(editor.image.payload[54], 99)
+        self.assertEqual(editor.image.payload[5:21], b"Test tone       ")
+        editor.close()

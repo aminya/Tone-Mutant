@@ -10,6 +10,8 @@ You can select a tone by MIDI bank MSB and program, and save or restore changed 
 a JSON snapshot. A snapshot is not a complete tone or a Casio TN7 file. CT-X tone synchronization,
 DSP editing, and tone memory operations are not compatible with the WK-6500. The controls are based on
 Casio's CTK-6000/WK-6500 MIDI Implementation, sections 10.1–10.18; physical hardware has not been tested.
+See [WK-6500 support and diagnostics](docs/WK6500.md) for experimental native editing, read-only
+discovery, and opaque backup and restoration.
 * Real-time control of tone parameters: Allows adjustment of parameters, including DSP effects, for the currently selected keyboard tone.
 * Tone randomization: Ability to generate a random tone or randomize specific tone parameters.
 * Save tone parameters as TON files: Compatible with the keyboard.

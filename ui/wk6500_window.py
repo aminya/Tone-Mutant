@@ -1,11 +1,13 @@
 """Live MIDI control changes documented for the Casio WK-6500."""
 
-from PySide6.QtWidgets import QComboBox, QFormLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QLabel, QPushButton, QScrollArea, QSpinBox, QTabWidget, QVBoxLayout, QWidget
 
 from constants.enums import ParameterType
+from constants.wk6500_dsp import DSP_SCHEMAS, SETTING_TABLES, setting_label
 from models.parameter import Parameter
 from ui.gui_helper import GuiHelper
 from ui.i18n import tr
+from ui.wk6500_native_editor import WK6500NativeEditor
 
 
 # 07H MIDI Implementation, sections 10.11–10.18. Values are MIDI bytes.
@@ -22,6 +24,14 @@ WK6500_CONTROLS = (
     ("Pan", 0x0A, 64),
     ("Expression", 0x0B, 127),
     ("Modulation", 0x01, 0),
+    ("DSP Parameter 1", 0x10, 64),
+    ("DSP Parameter 2", 0x11, 64),
+    ("DSP Parameter 3", 0x12, 64),
+    ("DSP Parameter 4", 0x13, 64),
+    ("DSP Parameter 5", 0x50, 64),
+    ("DSP Parameter 6", 0x51, 64),
+    ("DSP Parameter 7", 0x52, 64),
+    ("DSP Parameter 8", 0x53, 64),
 )
 
 
@@ -33,6 +43,7 @@ class WK6500Window(QWidget):
         self.send_message = send_message
         self._receiving = False
         self.known_controls = set()
+        self._loopback_channel = 0
         self.setWindowTitle(tr("WK-6500 Live Controls"))
         layout = QVBoxLayout(self)
         description = QLabel(tr(
@@ -43,13 +54,33 @@ class WK6500Window(QWidget):
         ))
         description.setWordWrap(True)
         layout.addWidget(description)
-        form = QFormLayout()
-        layout.addLayout(form)
+        scroll = QScrollArea(self)
+        scroll.setWidgetResizable(True)
+        content = QWidget(scroll)
+        form = QFormLayout(content)
+        scroll.setWidget(content)
+        tabs = QTabWidget(self)
+        tabs.addTab(scroll, tr("Live MIDI"))
+        tabs.addTab(WK6500NativeEditor(self), tr("Experimental TN7/DS7"))
+        layout.addWidget(tabs)
         self.channel = QComboBox(self)
         self.channel.setAccessibleName(tr("MIDI channel"))
         for channel in range(1, 17):
             self.channel.addItem(str(channel), channel - 1)
         form.addRow(tr("MIDI channel"), self.channel)
+        self.source_channel = QComboBox(self)
+        self.source_channel.setAccessibleName(tr("Keyboard output channel"))
+        for channel in range(1, 17):
+            self.source_channel.addItem(str(channel), channel - 1)
+        form.addRow(tr("Keyboard output channel"), self.source_channel)
+        self.source_channel.currentIndexChanged.connect(self.source_channel_changed)
+        self.loopback = QCheckBox(tr("Route keyboard notes to selected Group B channel"), self)
+        self.loopback.setAccessibleDescription(tr(
+            "First disable Local Control on the keyboard. Enable only with the keyboard's own MIDI ports. "
+            "Disable routing before changing ports."
+        ))
+        self.loopback.toggled.connect(self.set_loopback)
+        form.addRow(self.loopback)
         self.bank = QSpinBox(self)
         self.bank.setRange(0, 127)
         self.bank.setAccessibleName(tr("Tone bank MSB"))
@@ -61,7 +92,18 @@ class WK6500Window(QWidget):
         select_tone = QPushButton(tr("Select Tone"), self)
         select_tone.clicked.connect(self.select_tone)
         form.addRow(select_tone)
+        self.dsp_enable = QCheckBox(tr("DSP line enabled"), self)
+        self.dsp_enable.toggled.connect(self.set_dsp_enable)
+        form.addRow(self.dsp_enable)
+        self.dsp_schema = QComboBox(self)
+        self.dsp_schema.setAccessibleName(tr("DSP parameter reference"))
+        self.dsp_schema.addItem(tr("Select a DSP reference (does not change the keyboard)"), None)
+        for number, schema in DSP_SCHEMAS.items():
+            self.dsp_schema.addItem(f"{number:02d}: {schema['name']}", number)
+        form.addRow(tr("DSP parameter reference"), self.dsp_schema)
         self.controls = {}
+        self.control_labels = {}
+        self.parameters = {}
         for name, controller, initial in WK6500_CONTROLS:
             parameter = Parameter(controller, name, name, ParameterType.KNOB, [0, 127])
             parameter.value = initial
@@ -70,9 +112,39 @@ class WK6500Window(QWidget):
             label.setBuddy(controls.itemAt(0).widget())
             form.addRow(label, controls)
             self.controls[controller] = controls.itemAt(0).widget()
+            self.control_labels[controller] = label
+            self.parameters[controller] = parameter
         self.channel.currentIndexChanged.connect(self.reset_channel)
+        self.dsp_schema.currentIndexChanged.connect(self.update_dsp_labels)
+        for controller in (0x10, 0x11, 0x12, 0x13, 0x50, 0x51, 0x52, 0x53):
+            self.controls[controller].valueChanged.connect(self.update_dsp_labels)
+
+    def update_dsp_labels(self):
+        selected = self.dsp_schema.currentData()
+        schema = DSP_SCHEMAS.get(selected, {})
+        params = {entry["number"]: entry for entry in schema.get("parameters", [])}
+        for index, controller in enumerate((0x10, 0x11, 0x12, 0x13, 0x50, 0x51, 0x52, 0x53), 1):
+            entry = params.get(index)
+            label = f"DSP Parameter {index}"
+            if entry:
+                label += f": {entry['name']}"
+            self.control_labels[controller].setText(tr(label))
+            self.controls[controller].setAccessibleName(tr(label))
+            self.parameters[controller].name = label
+            table = entry.get("setting_table") if entry else None
+            if table in SETTING_TABLES:
+                meaning = setting_label(table, self.controls[controller].value())
+                ranges = "; ".join(f"{low}-{high}: {name}" for low, high, _, name in SETTING_TABLES[table])
+                description = f"{label}. {meaning}. 07H table {table}: {ranges}"
+            else:
+                description = label
+            self.controls[controller].setToolTip(description)
+            self.controls[controller].setAccessibleDescription(description)
 
     def reset_channel(self):
+        if self.loopback.isChecked():
+            self.release_loopback()
+        self._loopback_channel = self.channel.currentData()
         self._receiving = True
         try:
             for _, controller, initial in WK6500_CONTROLS:
@@ -85,6 +157,39 @@ class WK6500Window(QWidget):
         if not self._receiving:
             self.known_controls.add(parameter.id)
             self.send_control(parameter.id, parameter.value)
+
+    def set_dsp_enable(self, enabled: bool) -> None:
+        status = 0xB0 + self.channel.currentData()
+        for controller, value in ((0x62, 1), (0x63, 2), (0x06, 127 if enabled else 0), (0x26, 0)):
+            self.send_message(f"{status:02X} {controller:02X} {value:02X}")
+
+    def set_loopback(self, enabled: bool) -> None:
+        if enabled:
+            self._loopback_channel = self.channel.currentData()
+        else:
+            self.release_loopback()
+
+    def source_channel_changed(self) -> None:
+        if self.loopback.isChecked():
+            self.release_loopback()
+
+    def release_loopback(self) -> None:
+        status = 0xB0 + self._loopback_channel
+        self.send_message(f"{status:02X} 40 00")
+        self.send_message(f"{status:02X} 7B 00")
+
+    def receive_performance(self, message) -> None:
+        if not self.loopback.isChecked() or len(message) != 3 or message[0] & 0x0F != self.source_channel.currentData():
+            return
+        kind = message[0] & 0xF0
+        if kind not in (0x80, 0x90, 0xA0, 0xB0, 0xE0):
+            return
+        if kind == 0xB0 and message[1] not in (64, 66, 67):
+            return
+        if not all(0 <= value < 128 for value in message[1:]):
+            return
+        routed = [kind | self.channel.currentData(), *message[1:]]
+        self.send_message(" ".join(f"{byte:02X}" for byte in routed))
 
     def select_tone(self):
         channel = self.channel.currentData()
