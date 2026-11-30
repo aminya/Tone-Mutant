@@ -13,7 +13,7 @@ from pathlib import Path
 
 import rtmidi2
 
-from services.wk6500_protocol import Address, Packet, decode_packet, encode_parameter_request
+from services.wk6500_protocol import Address, Packet, decode_packet, decode_parameter_items, encode_parameter_request
 
 
 @dataclass(frozen=True)
@@ -22,25 +22,32 @@ class Query:
     address: Address
     count: int = 1
     index: int = 0
+    width: int = 7
 
 
 def discovery_queries(memory: int, parameter_set: int, part: int) -> list[Query]:
     zero = (0, 0, 0, 0)
     return [
         Query("Model name", Address(0, 0, 0, zero, 0), count=8),
-        Query("General register", Address(0, 0, 0, zero, 13)),
-        Query("Patch DSP number (candidate)", Address(2, memory, parameter_set, zero, 0x83)),
-        Query("Part tone number (candidate)", Address(2, memory, parameter_set, (0, 0, 0, part), 0x6A)),
+        Query("General register", Address(0, 0, 0, zero, 13), width=8),
+        Query("Patch DSP number (candidate)", Address(2, memory, parameter_set, zero, 0x83), width=8),
+        Query("Part tone number (candidate)", Address(2, memory, parameter_set, (0, 0, 0, part), 0x6A), width=14),
         Query("Tone attack (candidate)", Address(3, memory, parameter_set, zero, 8)),
         Query("Tone cutoff (candidate)", Address(3, memory, parameter_set, zero, 10)),
-        Query("DSP algorithm (candidate)", Address(19, memory, parameter_set, zero, 2)),
+        Query("DSP algorithm (candidate)", Address(19, memory, parameter_set, zero, 2), width=14),
         Query("DSP parameter array (candidate)", Address(19, memory, parameter_set, zero, 3), count=8),
     ]
 
 
 def response_matches(query: Query, packet: Packet) -> bool:
-    return (packet.action == 1 and packet.address == query.address and
-            packet.index == query.index and packet.count == query.count)
+    if (packet.action != 1 or packet.address != query.address or
+            packet.index != query.index or packet.count != query.count):
+        return False
+    try:
+        decode_parameter_items(packet.data, query.width, query.count)
+    except ValueError:
+        return False
+    return True
 
 
 def run_probe(input_index: int, output_index: int, queries: list[Query], timeout: float) -> dict:
@@ -73,7 +80,9 @@ def run_probe(input_index: int, output_index: int, queries: list[Query], timeout
                 except ValueError:
                     continue
                 if response_matches(query, packet):
-                    entry["match"] = {"data": packet.data.hex(" ").upper()}
+                    values = decode_parameter_items(packet.data, query.width, query.count)
+                    entry["match"] = {"data": packet.data.hex(" ").upper(),
+                                      "value": values[0] if query.count == 1 else values}
                     if query.label == "Model name":
                         entry["match"]["ascii"] = packet.data.decode("ascii", errors="replace").strip()
                     break

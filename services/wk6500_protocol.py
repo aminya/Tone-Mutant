@@ -76,6 +76,21 @@ def _validate_parameter_data(data: bytes, count: int) -> None:
         raise ValueError("Individual parameter exceeds 32 bits")
 
 
+def decode_parameter_items(data: bytes, width: int, count: int) -> list[int]:
+    """Decode a known parameter width and array count from 7-bit MIDI data."""
+    _validate_count(count)
+    if type(width) is not int or not 1 <= width <= 32:
+        raise ValueError("Parameter width must be 1–32 bits")
+    size = (width + 6) // 7
+    if len(data) != size * count or any(byte >= 128 for byte in data):
+        raise ValueError("Parameter response has an invalid length or MIDI byte")
+    values = [sum(byte << (7 * shift) for shift, byte in enumerate(data[start:start + size]))
+              for start in range(0, len(data), size)]
+    if any(value >= 1 << width for value in values):
+        raise ValueError("Parameter response exceeds the documented bit width")
+    return values
+
+
 def _unpack_image(data: bytes) -> bytes:
     try:
         return _codec.midi_7bit_to_8bit(data)

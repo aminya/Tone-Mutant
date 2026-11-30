@@ -5,11 +5,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-from services.wk6500_protocol import Address, decode_packet, encode_bulk_data, encode_parameter_request, encode_parameter_send, encode_session
+from services.wk6500_protocol import Address, decode_packet, decode_parameter_items, encode_bulk_data, encode_parameter_request, encode_parameter_send, encode_session
 from services.wk6500_bulk import download, upload
 from tools.wk6500_probe import discovery_queries, response_matches
 from tools.wk6500_backup import make_backup, parse_backup, restore_with_backup
-from tools.wk6500_metadata import metadata_sequence
+from tools.wk6500_metadata import decode_metadata, metadata_sequence
 
 
 class WK6500ProtocolTests(unittest.TestCase):
@@ -77,6 +77,16 @@ class WK6500ProtocolTests(unittest.TestCase):
         wrong = decode_packet(encode_parameter_send(wrong_address, b"WK-6500 ", count=8))
         self.assertTrue(response_matches(request, correct))
         self.assertFalse(response_matches(request, wrong))
+
+    def test_discovery_rejects_wrong_width_and_decodes_general_register(self):
+        query = discovery_queries(0, 0, 16)[1]
+        incomplete = decode_packet(encode_parameter_send(query.address, b"\x7f"))
+        correct = decode_packet(encode_parameter_send(query.address, b"\x7f\x01"))
+        self.assertFalse(response_matches(query, incomplete))
+        self.assertTrue(response_matches(query, correct))
+        self.assertEqual(decode_parameter_items(correct.data, 8, 1), [255])
+        with self.assertRaises(ValueError):
+            decode_parameter_items(b"\x7f\x02", 8, 1)
 
     def test_handshake_download_reassembles_chunks_and_sends_ack(self):
         class Instrument:
@@ -186,6 +196,17 @@ class WK6500ProtocolTests(unittest.TestCase):
                          [(1, 0x19), (1, 0x1A), (1, 0x1B)])
         self.assertEqual([p.address.parameter for p in decoded[3:]], list(range(0x1C, 0x27)))
         self.assertTrue(all(p.action == 0 for p in decoded[3:]))
+
+    def test_metadata_values_decode_32bit_and_ascii_arrays(self):
+        self.assertEqual(decode_metadata(0x1F, bytes([127, 127, 127, 127, 15])), 0xFFFFFFFF)
+        name = b"TEST" + b" " * 12
+        wire = b"".join(bytes((value, 0)) for value in name)
+        self.assertEqual(decode_metadata(0x21, wire), "TEST")
+        self.assertEqual(decode_metadata(0x1D, b"\x01"), 1)
+        with self.assertRaises(ValueError):
+            decode_metadata(0x1D, b"\x02")
+        with self.assertRaises(ValueError):
+            decode_metadata(0x1F, b"\x00")
 
     def test_restore_rejects_mismatched_image_length_before_write(self):
         with tempfile.TemporaryDirectory() as directory:

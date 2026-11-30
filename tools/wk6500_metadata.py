@@ -8,9 +8,35 @@ import argparse
 import json
 import time
 
-from services.wk6500_protocol import Address, decode_packet, encode_parameter_request, encode_parameter_send
+from services.wk6500_protocol import Address, decode_packet, decode_parameter_items, encode_parameter_request, encode_parameter_send
 from tools.wk6500_backup import MidiConnection
 from tools.wk6500_probe import discovery_queries, run_probe
+
+
+# 07H section 24.3: parameter name, item width in bits, array length.
+METADATA_FIELDS = {
+    0x1C: ("Parameter-set data type", 8, 1),
+    0x1D: ("Current parameter-set exists", 1, 1),
+    0x1E: ("Current parameter-set protected", 1, 1),
+    0x1F: ("Current parameter-set size", 32, 1),
+    0x20: ("Current sub-parameter-set total size", 32, 1),
+    0x21: ("Current parameter-set name", 8, 16),
+    0x22: ("Maximum parameter-set size", 32, 1),
+    0x23: ("Maximum parameter-set number", 14, 1),
+    0x24: ("Area size", 32, 1),
+    0x25: ("Available size", 32, 1),
+    0x26: ("Free size", 32, 1),
+}
+
+
+def decode_metadata(parameter: int, data: bytes) -> int | str:
+    if parameter not in METADATA_FIELDS:
+        raise ValueError("Unsupported metadata parameter")
+    _, width, count = METADATA_FIELDS[parameter]
+    values = decode_parameter_items(data, width, count)
+    if count > 1:
+        return bytes(values).decode("ascii", errors="replace").rstrip(" \x00")
+    return values[0]
 
 
 def metadata_sequence(category: int, memory: int, number: int) -> list[bytes]:
@@ -21,8 +47,8 @@ def metadata_sequence(category: int, memory: int, number: int) -> list[bytes]:
     commands = [encode_parameter_send(address(0x19), bytes([category])),
                 encode_parameter_send(address(0x1A), bytes([memory])),
                 encode_parameter_send(address(0x1B), bytes([number & 127, number >> 7]))]
-    commands.extend(encode_parameter_request(address(parameter), count=16 if parameter == 0x21 else 1)
-                    for parameter in range(0x1C, 0x27))
+    commands.extend(encode_parameter_request(address(parameter), count=field[2])
+                    for parameter, field in METADATA_FIELDS.items())
     return commands
 
 
@@ -52,6 +78,7 @@ def main() -> int:
                 time.sleep(0.03)
                 continue
             query = decode_packet(command)
+            entry["name"] = METADATA_FIELDS[query.address.parameter][0]
             deadline = time.monotonic() + args.timeout
             while time.monotonic() < deadline:
                 try:
@@ -63,8 +90,13 @@ def main() -> int:
                     response = decode_packet(packet)
                 except ValueError:
                     continue
-                if response.action == 1 and response.address == query.address and response.index == query.index:
+                if (response.action == 1 and response.address == query.address and
+                        response.index == query.index and response.count == query.count):
                     entry["value_hex"] = response.data.hex(" ").upper()
+                    try:
+                        entry["value"] = decode_metadata(query.address.parameter, response.data)
+                    except ValueError as error:
+                        entry["decode_error"] = str(error)
                     break
     finally:
         connection.close()
