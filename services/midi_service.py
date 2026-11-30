@@ -152,13 +152,15 @@ class MidiService:
             msg_hex: str = format_as_nice_hex(msg_str)
             line_break = "\n" if msg_hex is not None and msg_hex.startswith("F0") else ""
             self.core.log("[MIDI OUT]" + line_break + msg_hex)
-            self.active_sync_job_count = self.active_sync_job_count + 1
+            if not self.is_wk6500():
+                self.active_sync_job_count = self.active_sync_job_count + 1
             self.midi_out.send_message(list(bytes.fromhex(msg_str)))
         except Exception as e:
             self.core.show_error_msg(str(e))
         finally:
             self.lock.unlock()
-        time.sleep(0.01)
+        if not self.is_wk6500():
+            time.sleep(0.01)
 
     def request_tone_name(self):
         size = size_to_lsb_msb(Size.TONE_NAME)
@@ -227,6 +229,8 @@ class MidiService:
         if not message:
             return
         if self.is_wk6500():
+            if len(message) == 3 and 0x80 <= message[0] <= 0xEF:
+                self.core.wk6500_performance_signal.emit(message)
             if (len(message) == 3 and 0xB0 <= message[0] <= 0xBF and
                     all(0 <= byte < 128 for byte in message[1:])):
                 self.core.wk6500_control_signal.emit(message[0] & 0x0F, message[1], message[2])

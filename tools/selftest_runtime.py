@@ -12,6 +12,9 @@ def run_selftest(output):
     from PySide6.QtWidgets import QApplication
     from ui.i18n import _catalog, current_language, install_qt_language, tr
     from ui.main_window import MainWindow
+    from ui.wk6500_native_editor import WK6500NativeEditor
+    from services.wk6500_native import NativeImage
+    from constants.constants import WK_6500
     from utils.utils import resource_path
 
     class NoMidi:
@@ -46,7 +49,17 @@ def run_selftest(output):
                 assert not NoMidi.sent
                 assert report["qt_translation"]
                 assert app.layoutDirection() == QLocale(language).textDirection()
-                report.update(ok=True, tabs=tabs, midi_messages_sent=len(NoMidi.sent),
+                window.core.tone.configure_model(WK_6500)
+                window.reload_menu_bar()
+                window.apply_device_mode()
+                assert window.wk6500_panel.isVisible() and not window.central_widget.isVisible()
+                editor = window.wk6500_panel.findChild(WK6500NativeEditor)
+                header = bytearray(276)
+                header[:4], header[12] = b"TN7F", 84
+                editor.set_image(NativeImage.parse(bytes(header + bytearray(84))))
+                assert editor.image.kind == "TN7"
+                assert not NoMidi.sent
+                report.update(ok=True, tabs=tabs, wk6500_mode=True, midi_messages_sent=len(NoMidi.sent),
                               experimental_rows=panel.experimental_page.table.rowCount())
             except Exception:
                 report["error"] = traceback.format_exc()

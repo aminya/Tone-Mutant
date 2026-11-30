@@ -9,8 +9,8 @@ restart the application to apply the saved setting.
 FIRST USE
 1. Connect and turn on the keyboard over USB MIDI.
 2. Open Settings from the toolbar, File menu or with Ctrl+, and choose the synthesizer model and MIDI ports.
-3. Confirm and press F5 to synchronize. Settings are saved in config.cfg.
-4. Use Ctrl+S and Ctrl+O to save and open JSON tone files.
+3. For CT-X models, confirm and press F5 to synchronize. Settings are saved in config.cfg.
+4. Use Ctrl+S and Ctrl+O to save and open JSON files. In WK-6500 mode these are control snapshots.
 
 KEYBOARD ACCESS
 Tab / Shift+Tab: move between controls. Arrow keys: change values or selections.
@@ -25,9 +25,19 @@ The read-only JSON inspection tab also requires Expert Mode; JSON file open and 
 Initial readings are historical captures, not necessarily the current instrument state.
 Experimental editing is disabled until explicitly enabled; unidentified addresses are read-only.
 CT-X800 TON export remains experimental.
+WK-6500 live controls, TN7/DS7 editing, MIDI diagnostics, and opaque transfers are experimental.
+TN7/DS7 compatibility and checksums are not verified on WK-6500; preserve original files.
+
+WK-6500 DIAGNOSTICS
+Open PowerShell in this folder. No Python installation is required for the diagnostic executable:
+  .\ToneMutant-WK6500-Diagnostics.exe --help
+  .\ToneMutant-WK6500-Diagnostics.exe probe --list
+  .\ToneMutant-WK6500-Diagnostics.exe probe --help
+See fuentes/docs/WK6500.md for identity, read-only discovery, metadata and backup/restore instructions.
 
 INCLUDED FILES
 config.cfg: local model and MIDI port settings.
+ToneMutant-WK6500-Diagnostics.exe: standalone console diagnostics.
 fuentes: source code, tests, and documentation.
 licencias and LICENSE.md: component licenses and notices.
 

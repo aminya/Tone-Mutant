@@ -77,6 +77,19 @@ def build():
             target = distribution / "fuentes" / source.relative_to(root)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target)
+    # The diagnostics executable is separate so its console output and prompts
+    # are available without installing Python alongside the windowed editor.
+    PyInstaller.__main__.run([
+        "--noconfirm", "--onefile", "--console", "--name=ToneMutant-WK6500-Diagnostics",
+        "--distpath=" + str(release_root), "--workpath=.runtime/build/cache",
+        "--specpath=.runtime/build", "--paths=" + str(root),
+        str(root / "tools/wk6500_diagnostics.py"),
+    ])
+    diagnostics = release_root / "ToneMutant-WK6500-Diagnostics.exe"
+    shutil.copy2(diagnostics, distribution / diagnostics.name)
+    for args in (["--help"], ["probe", "--list"]):
+        subprocess.run([str(distribution / diagnostics.name), *args], cwd=distribution,
+                       timeout=60, check=True, capture_output=True)
     # Refuse to publish a package that cannot import Qt or load its resources.
     with tempfile.TemporaryDirectory(prefix="tone-mutant-check-") as directory:
         report = Path(directory) / "arranque.json"
