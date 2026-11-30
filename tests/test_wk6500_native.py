@@ -136,3 +136,43 @@ class NativeToneTests(unittest.TestCase):
         editor.dsp_name.editingFinished.emit()
         self.assertEqual(editor.image.payload, payload)
         editor.close()
+
+    def test_candidate_tone_values_are_opt_in_and_preserve_outliers(self):
+        app = QApplication.instance() or QApplication([])
+        header = bytearray(276)
+        header[:4] = b"TN7F"
+        header[12] = 84
+        payload = bytearray(84)
+        payload[22], payload[29] = 64, 255
+        editor = WK6500NativeEditor()
+        editor.set_image(NativeImage.parse(bytes(header + payload)))
+        editor.candidate_mode.setChecked(True)
+        self.assertEqual(editor.tone_controls[22].value(), 0)
+        self.assertEqual(editor.tone_controls[29].value(), 255)
+        self.assertEqual(editor.image.payload, payload)
+        editor.tone_controls[22].setValue(-5)
+        self.assertEqual(editor.image.payload[22], 59)
+        editor.candidate_mode.setChecked(False)
+        self.assertEqual(editor.tone_controls[22].value(), 59)
+        self.assertEqual(editor.image.payload[29], 255)
+        editor.candidate_mode.setChecked(True)
+        other = bytearray(payload)
+        other[22] = 200
+        editor.set_image(NativeImage.parse(bytes(header + other)))
+        self.assertEqual(editor.tone_controls[22].value(), 200)
+        self.assertEqual(editor.image.payload, other)
+        editor.close()
+
+    def test_native_dsp_schema_changes_labels_without_modifying_bytes(self):
+        app = QApplication.instance() or QApplication([])
+        header = bytearray(276)
+        header[:4] = b"DS7F"
+        header[12] = 36
+        payload = bytearray(range(36))
+        editor = WK6500NativeEditor()
+        editor.set_image(NativeImage.parse(bytes(header + payload)))
+        editor.dsp_schema.setCurrentIndex(editor.dsp_schema.findData(1))
+        self.assertIn("Resonance", editor.dsp_controls[20].accessibleName())
+        self.assertEqual(editor.image.payload, payload)
+        self.assertEqual(editor.dsp_controls[20].maximum(), 255)
+        editor.close()
