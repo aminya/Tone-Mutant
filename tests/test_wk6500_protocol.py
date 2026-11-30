@@ -38,6 +38,29 @@ class WK6500ProtocolTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             decode_packet(bytes(corrupted))
 
+    def test_malformed_bulk_padding_is_reported_as_invalid_packet(self):
+        packet = bytearray(encode_bulk_data(3, 2, 9, bytes([0x80, 0xFF, 0x01])))
+        packet[15] = 0x7F
+        with self.assertRaises(ValueError):
+            decode_packet(bytes(packet))
+
+    def test_malformed_crc_padding_is_classified_as_crc_error(self):
+        packet = bytearray(encode_bulk_data(3, 2, 9, bytes([0x80, 0xFF, 0x01])))
+        packet[-2] = 0x7F
+        with self.assertRaisesRegex(ValueError, "CRC"):
+            decode_packet(bytes(packet))
+
+    def test_ips_rejects_empty_or_partial_array_data(self):
+        address = Address(3, 0, 0, (0, 0, 0, 0), 8)
+        with self.assertRaises(ValueError):
+            encode_parameter_send(address, b"\x01\x02\x03", count=2)
+        request = bytearray(encode_parameter_request(address))
+        request[5] = 1
+        with self.assertRaises(ValueError):
+            decode_packet(bytes(request))
+        with self.assertRaises(ValueError):
+            encode_parameter_send(address, b"\x00\x00\x00\x00\x10")
+
     def test_rejects_invalid_fields_and_wrong_model(self):
         with self.assertRaises(ValueError):
             encode_parameter_request(Address(3, 2, 0, (0, 0, 0, 0), 0x4000))
@@ -80,6 +103,39 @@ class WK6500ProtocolTests(unittest.TestCase):
         result = download(instrument.send, instrument.receive, 3, 2, 1)
         self.assertEqual(result, b"firstsecond")
         self.assertEqual([p[5] for p in instrument.sent], [8, 4, 10, 10, 14])
+
+    def test_handshake_requests_retransmission_after_crc_error(self):
+        class Instrument:
+            def __init__(self):
+                self.sent = []
+                self.replies = []
+
+            def send(self, packet):
+                self.sent.append(packet)
+                action = packet[5]
+                if action == 8:
+                    self.replies.append(encode_session(10, 3, 2, 1))
+                elif action == 4:
+                    bad = bytearray(encode_bulk_data(3, 2, 1, b"tone"))
+                    bad[-2] = 0x7F
+                    self.replies.append(bytes(bad))
+                elif action == 15:
+                    self.assert_crc_error(packet)
+                    self.replies.append(encode_bulk_data(3, 2, 1, b"tone"))
+                elif action == 10:
+                    self.replies.append(encode_session(13, 3, 2, 1))
+
+            @staticmethod
+            def assert_crc_error(packet):
+                if packet[6] != 2:
+                    raise AssertionError("Expected CRC error")
+
+            def receive(self, timeout):
+                return self.replies.pop(0)
+
+        instrument = Instrument()
+        self.assertEqual(download(instrument.send, instrument.receive, 3, 2, 1), b"tone")
+        self.assertEqual([p[5] for p in instrument.sent], [8, 4, 15, 10, 14])
 
     def test_handshake_upload_sends_chunks_and_checks_ack(self):
         class Instrument:

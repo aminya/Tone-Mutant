@@ -43,6 +43,19 @@ class NativeToneTests(unittest.TestCase):
         self.assertEqual(image.embedded_dsp(), bytes([7] * 36))
         self.assertEqual(image.payload[70:], bytes(range(70, 84)))
 
+    def test_export_embedded_dsp_preserves_ds7_template_header_and_trailer(self):
+        tone_header = bytearray(276)
+        tone_header[:4] = b"TN7F"
+        tone_header[12] = 84
+        tone = NativeImage.parse(bytes(tone_header + bytearray(range(84))))
+        dsp_header = bytearray(276)
+        dsp_header[:4] = b"DS7F"
+        dsp_header[12] = 36
+        template = NativeImage.parse(bytes(dsp_header + bytearray(36) + b"tail"))
+        result = tone.export_dsp_to_template(template)
+        self.assertEqual(result, bytes(dsp_header) + bytes(range(34, 70)) + b"tail")
+        self.assertEqual(template.payload, bytearray(36))
+
     def test_invalid_container_and_out_of_range_edits_are_rejected(self):
         with self.assertRaises(ValueError):
             NativeImage.parse(b"TN7F")

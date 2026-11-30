@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QRegularExpression
 from PySide6.QtGui import QRegularExpressionValidator
-from PySide6.QtWidgets import (QFileDialog, QFormLayout, QHBoxLayout, QLabel, QMessageBox,
+from PySide6.QtWidgets import (QFileDialog, QFormLayout, QGridLayout, QLabel, QMessageBox,
                                QLineEdit, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget)
 
 from services.wk6500_native import NativeImage, TONE_DSP_OFFSET, TONE_FIELDS
@@ -22,14 +22,15 @@ class WK6500NativeEditor(QWidget):
                             "Values below are raw bytes; save a separate copy and retain your original."))
         warning.setWordWrap(True)
         layout.addWidget(warning)
-        buttons = QHBoxLayout()
+        buttons = QGridLayout()
         layout.addLayout(buttons)
-        for title, callback in (("Open TN7/DS7", self.open_file), ("Save copy", self.save_file),
-                                ("Import DSP", self.import_dsp), ("Export DSP image", self.export_dsp),
-                                ("Compare bulk backup", self.compare_bulk)):
+        for index, (title, callback) in enumerate((("Open TN7/DS7", self.open_file), ("Save copy", self.save_file),
+                                                   ("Import DSP", self.import_dsp), ("Export DSP image", self.export_dsp),
+                                                   ("Export DS7 from template", self.export_ds7),
+                                                   ("Compare bulk backup", self.compare_bulk))):
             button = QPushButton(tr(title), self)
             button.clicked.connect(callback)
-            buttons.addWidget(button)
+            buttons.addWidget(button, index // 2, index % 2)
         self.info = QLabel(tr("No native file loaded"), self)
         layout.addWidget(self.info)
         scroll = QScrollArea(self)
@@ -174,3 +175,19 @@ class WK6500NativeEditor(QWidget):
             QMessageBox.information(self, tr("Payload comparison"), detail or tr("Payloads are identical"))
         except (OSError, ValueError) as error:
             QMessageBox.warning(self, tr("Unable to compare"), str(error))
+
+    def export_ds7(self):
+        if self.image is None or self.image.kind != "TN7":
+            return
+        template_path, _ = QFileDialog.getOpenFileName(self, tr("Choose DS7 template"), "", "Casio DSP (*.ds7)")
+        if not template_path:
+            return
+        try:
+            template = NativeImage.parse(Path(template_path).read_bytes())
+            data = self.image.export_dsp_to_template(template)
+            output, _ = QFileDialog.getSaveFileName(self, tr("Export DS7 from template"), "", "Casio DSP (*.ds7)")
+            if output:
+                with Path(output).open("xb") as stream:
+                    stream.write(data)
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self, tr("Unable to export DSP"), str(error))

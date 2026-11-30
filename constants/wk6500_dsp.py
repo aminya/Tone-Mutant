@@ -4,6 +4,17 @@ CC values are normalized; see referenced section 36 setting tables.
 """
 
 # Section 36: (inclusive received range, canonical transmitted value, label).
+# Section 34 lists display types 1–46 and their corresponding algorithm IDs.
+# The printed table has two apparent display-number typos; ordering and names
+# are cross-checked against the consecutive section-35 headings.
+DSP_ALGORITHM_IDS = dict(enumerate((
+    *range(1, 15),
+    0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48,
+    0x49, 0x4A, 0x4B, 0x4C, 0x4D, 0x4E, 0x50, 0x51,
+    0x53, 0x54, 0x55, 0x56, 0x57, 0x5D, 0x5F, 0x65,
+    0x67, 0x6A, 0x6B, 0x6F, 0x72, 0x73, 0x74, 0x75,
+), start=1))
+
 SETTING_TABLES = {
     "36.12": [(0, 31, 0, "0"), (32, 63, 42, "1"), (64, 95, 85, "2"), (96, 127, 127, "3")],
     "36.13": [(0, 20, 0, "0"), (21, 41, 25, "1"), (42, 63, 51, "2"),
