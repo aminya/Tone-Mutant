@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QApplication
 import rtmidi2
 
 from constants.constants import WK_6500
-from constants.wk6500_dsp import setting_label
+from constants.wk6500_dsp import DSP_ALGORITHM_IDS, setting_label
 from models.tone import Tone
 from services.midi_service import MidiService
 from ui.wk6500_window import WK6500Window
@@ -85,6 +85,9 @@ class WK6500ControlsTest(unittest.TestCase):
         self.assertEqual(setting_label("36.17", 0x20), "sin")
         self.assertEqual(setting_label("36.17", 0x7F), "random")
         self.assertEqual(setting_label("36.22", 0x40), "ring modulated signal and input signal")
+        self.assertEqual(len(DSP_ALGORITHM_IDS), 46)
+        self.assertEqual(DSP_ALGORITHM_IDS[15], 0x41)
+        self.assertEqual(DSP_ALGORITHM_IDS[46], 0x75)
 
     def test_loopback_is_opt_in_and_only_routes_performance(self):
         sent = []

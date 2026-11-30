@@ -3,7 +3,7 @@
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QLabel, QPushButton, QScrollArea, QSpinBox, QTabWidget, QVBoxLayout, QWidget
 
 from constants.enums import ParameterType
-from constants.wk6500_dsp import DSP_SCHEMAS, SETTING_TABLES, setting_label
+from constants.wk6500_dsp import DSP_ALGORITHM_IDS, DSP_SCHEMAS, SETTING_TABLES, setting_label
 from models.parameter import Parameter
 from ui.gui_helper import GuiHelper
 from ui.i18n import tr
@@ -99,7 +99,7 @@ class WK6500Window(QWidget):
         self.dsp_schema.setAccessibleName(tr("DSP parameter reference"))
         self.dsp_schema.addItem(tr("Select a DSP reference (does not change the keyboard)"), None)
         for number, schema in DSP_SCHEMAS.items():
-            self.dsp_schema.addItem(f"{number:02d}: {schema['name']}", number)
+            self.dsp_schema.addItem(f"{number:02d}: {schema['name']} (ID {DSP_ALGORITHM_IDS[number]:02X})", number)
         form.addRow(tr("DSP parameter reference"), self.dsp_schema)
         self.controls = {}
         self.control_labels = {}

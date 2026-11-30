@@ -80,6 +80,11 @@ class NativeImage:
             raise ValueError("An embedded DSP image must have 36 bytes")
         self.payload[TONE_DSP_OFFSET:TONE_DSP_OFFSET + DSP_LENGTH] = data
 
+    def export_dsp_to_template(self, template):
+        if self.kind != "TN7" or not isinstance(template, NativeImage) or template.kind != "DS7":
+            raise ValueError("Export requires a TN7 tone and a DS7 template")
+        return template.header + self.embedded_dsp() + template.trailer
+
     def set_dsp_parameter(self, index: int, value: int) -> None:
         if not 0 <= index < 8 or type(value) is not int or not 0 <= value <= 127:
             raise ValueError("DSP parameter index or value is out of range")

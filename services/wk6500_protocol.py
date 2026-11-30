@@ -63,10 +63,30 @@ def _validate_address(address: Address) -> None:
         _pair(value)
 
 
+def _validate_count(count: int) -> None:
+    if type(count) is not int or not 1 <= count <= 16384:
+        raise ValueError("Array count must be 1–16384")
+
+
+def _validate_parameter_data(data: bytes, count: int) -> None:
+    if (not data or any(value >= 128 for value in data) or len(data) % count or
+            not 1 <= len(data) // count <= 5):
+        raise ValueError("Individual parameter data must contain complete 1–5 byte MIDI items")
+    if len(data) // count == 5 and any(value > 15 for value in data[4::5]):
+        raise ValueError("Individual parameter exceeds 32 bits")
+
+
+def _unpack_image(data: bytes) -> bytes:
+    try:
+        return _codec.midi_7bit_to_8bit(data)
+    except Exception as error:  # The shared legacy codec raises generic Exception for malformed padding.
+        raise ValueError("Invalid bulk image encoding") from error
+
+
 def encode_parameter_request(address: Address, index: int = 0, count: int = 1) -> bytes:
     _validate_address(address)
     _pair(index)
-    _pair(count - 1)
+    _validate_count(count)
     return _codec.make_packet(category=address.category, memory=address.memory,
                               parameter_set=address.parameter_set, block=list(address.block),
                               parameter=address.parameter, index=index, length=count)
@@ -75,9 +95,8 @@ def encode_parameter_request(address: Address, index: int = 0, count: int = 1) -
 def encode_parameter_send(address: Address, data: bytes, index: int = 0, count: int = 1) -> bytes:
     _validate_address(address)
     _pair(index)
-    _pair(count - 1)
-    if not data or any(value >= 128 for value in data):
-        raise ValueError("Individual parameter data must contain MIDI bytes")
+    _validate_count(count)
+    _validate_parameter_data(data, count)
     return _codec.make_packet(tx=True, category=address.category, memory=address.memory,
                               parameter_set=address.parameter_set, block=list(address.block),
                               parameter=address.parameter, index=index, length=count, data=data)
@@ -127,17 +146,23 @@ def decode_packet(packet: bytes) -> Packet:
         address = Address(packet[6], packet[7], _value(packet[8:10]),
                           tuple(_value(packet[i:i + 2]) for i in range(10, 18, 2)),
                           _value(packet[18:20]))
+        count = _value(packet[22:24]) + 1
+        if action == 1:
+            _validate_parameter_data(packet[24:-1], count)
         return Packet(action, address.category, address.memory, address.parameter_set,
-                      address, _value(packet[20:22]), _value(packet[22:24]) + 1, packet[24:-1])
+                      address, _value(packet[20:22]), count, packet[24:-1])
     if action in (3, 5):
         if len(packet) < 19:
             raise ValueError("Bulk packet too short")
         length = _value(packet[10:12])
         encoded = packet[12:-6]
-        image = _codec.midi_7bit_to_8bit(encoded)[:length]
+        image = _unpack_image(encoded)[:length]
         if len(image) != length or _codec.midi_8bit_to_7bit(image) != encoded:
             raise ValueError("Invalid bulk image encoding")
-        expected_crc = _codec.midi_7bit_to_8bit(packet[-6:-1])
+        try:
+            expected_crc = _unpack_image(packet[-6:-1])
+        except ValueError as error:
+            raise ValueError("Invalid bulk CRC") from error
         if (len(expected_crc) < 4 or _codec.midi_8bit_to_7bit(expected_crc[:4]) != packet[-6:-1] or
                 int.from_bytes(expected_crc[:4], "little") != binascii.crc32(packet[1:-6])):
             raise ValueError("Invalid bulk CRC")
