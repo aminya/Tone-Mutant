@@ -1,14 +1,15 @@
 # Tone Mutant
-**Tone Mutant** is a tone editing tool designed for Casio CT-X series keyboards.
+**Tone Mutant** is a tone editing tool designed for Casio CT-X series keyboards, with limited WK-6500 support.
 
 ## Features
 
 Select **WK-6500** and the keyboard's MIDI ports in Settings to access its limited set of live MIDI
 controls in the main window. Choose the MIDI channel for the part to control. The displayed initial
-values are defaults, not values read from the keyboard.
-These controls do not save tones. CT-X tone synchronization, DSP editing, and tone memory operations
-are not compatible with the WK-6500 and should not be used with it. The controls are based on Casio's
-CTK-6000/WK-6500 MIDI Implementation, sections 10.11–10.18; physical hardware has not been tested.
+values are defaults, not values read from the keyboard; received control changes update the display.
+You can select a tone by MIDI bank MSB and program, and save or restore changed or received values as
+a JSON snapshot. A snapshot is not a complete tone or a Casio TN7 file. CT-X tone synchronization,
+DSP editing, and tone memory operations are not compatible with the WK-6500. The controls are based on
+Casio's CTK-6000/WK-6500 MIDI Implementation, sections 10.1–10.18; physical hardware has not been tested.
 * Real-time control of tone parameters: Allows adjustment of parameters, including DSP effects, for the currently selected keyboard tone.
 * Tone randomization: Ability to generate a random tone or randomize specific tone parameters.
 * Save tone parameters as TON files: Compatible with the keyboard.

@@ -1,6 +1,7 @@
 from PySide6.QtGui import QAction
 from ui.i18n import tr
 from functools import partial
+import json
 
 from PySide6.QtCore import Qt, QCoreApplication, QSize
 from PySide6.QtGui import QIcon
@@ -184,8 +185,9 @@ class MainWindow(QMainWindow):
             self.menu_bar.addMenu(experimental_menu)
 
         if is_wk6500:
-            for action in (open_json_action, save_json_action, save_action):
-                action.setEnabled(False)
+            open_json_action.setText(tr("Open WK-6500 Control Snapshot"))
+            save_json_action.setText(tr("Save WK-6500 Control Snapshot"))
+            save_action.setEnabled(False)
             tools_menu.setEnabled(False)
             experimental_menu.setEnabled(False)
 
@@ -335,6 +337,8 @@ class MainWindow(QMainWindow):
         splitter = QSplitter(self)
         splitter.addWidget(self.central_widget)
         self.wk6500_panel = WK6500Window(self.core.midi_service.send_custom_midi_msg, self)
+        self.core.wk6500_control_signal.connect(self.wk6500_panel.receive_control)
+        self.core.wk6500_program_signal.connect(self.wk6500_panel.receive_program)
         splitter.addWidget(self.wk6500_panel)
         splitter.addWidget(self.right_dock)
         splitter.setStretchFactor(0, 1)
@@ -364,11 +368,29 @@ class MainWindow(QMainWindow):
     def show_open_json_dialog(self):
         file_name = FileDialogHelper.open_json_dialog(self)
         if file_name:
+            if self.core.tone.synthesizer_model == WK_6500:
+                try:
+                    self.wk6500_panel.apply_snapshot(FileOperations.load_json(file_name))
+                except (OSError, ValueError, TypeError) as error:
+                    QMessageBox.warning(self, tr("Unable to open snapshot"), str(error))
+                return
             self.overlay.setVisible(True)
             self.core.load_tone_from_json(FileOperations.load_json(file_name))
             self.overlay.setVisible(False)
 
     def show_save_json_dialog(self):
+        if self.core.tone.synthesizer_model == WK_6500:
+            if not self.wk6500_panel.known_controls:
+                QMessageBox.information(self, tr("No changed or received control values"),
+                                        tr("Change a control or receive a value before saving a snapshot."))
+                return
+            file_name = FileDialogHelper.save_json_dialog(self, "wk6500-controls.json")
+            if file_name:
+                try:
+                    FileOperations.save_json(file_name, json.dumps(self.wk6500_panel.snapshot(), indent=2))
+                except OSError as error:
+                    QMessageBox.warning(self, tr("Unable to save snapshot"), str(error))
+            return
         self.core.tone.name = self.top_widget.tone_name_input.text()
         file_name = FileDialogHelper.save_json_dialog(self, self.core.tone.name)
         if file_name:
