@@ -43,10 +43,23 @@ class WK6500NativeEditor(QWidget):
         self.dsp_controls = {}
         self.tone_name = self._add_name(tr("Tone name"), False)
         self.dsp_name = self._add_name(tr("DSP name"), True)
+        # Candidate fields from the WK-7600 source, exposed as raw bytes so no
+        # unverified 16-bit or signed conversion is applied to existing files.
+        for offset, name in ((0, "bank"), (1, "number"), (2, "program byte 1"),
+                             (3, "program byte 2"), (4, "DSP flags"),
+                             (70, "modulation effect (WK-7600 candidate)"),
+                             (71, "modulation vibrato depth (WK-7600 candidate)")):
+            self._add_control(self.tone_controls, offset, f"Tone {name} (byte {offset})", False)
         for name, (offset, _, _, _) in TONE_FIELDS.items():
             self._add_control(self.tone_controls, offset, f"Tone {name} (byte {offset})", False)
         for offset, name in ((16, "reverb"), (17, "active"), (18, "type"),
-                             *((20 + i, f"parameter {i + 1}") for i in range(8))):
+                             *((20 + i, f"parameter {i + 1}") for i in range(8)),
+                             (29, "modulation assigned parameter (WK-7600 candidate)"),
+                             (30, "modulation on value (WK-7600 candidate)"),
+                             (31, "modulation off value (WK-7600 candidate)"),
+                             (32, "rotary assigned parameter (WK-7600 candidate)"),
+                             (33, "rotary on value (WK-7600 candidate)"),
+                             (34, "rotary off value (WK-7600 candidate)")):
             self._add_control(self.dsp_controls, offset, f"DSP {name} (byte {offset})", True)
         self._set_controls_enabled(False)
 
@@ -68,10 +81,12 @@ class WK6500NativeEditor(QWidget):
         return field
 
     def _change_name(self, field, dsp):
-        if self.loading or self.image is None or not field.hasAcceptableInput() or (not dsp and self.image.kind != "TN7"):
+        if (self.loading or self.image is None or not field.isModified() or not field.hasAcceptableInput() or
+                (not dsp and self.image.kind != "TN7")):
             return
         start = (TONE_DSP_OFFSET if self.image.kind == "TN7" else 0) if dsp else 5
         self.image.payload[start:start + 16] = field.text().encode("ascii").ljust(16, b" ")
+        field.setModified(False)
 
     def _set_controls_enabled(self, enabled):
         for control in (*self.tone_controls.values(), *self.dsp_controls.values()):
