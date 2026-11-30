@@ -189,7 +189,8 @@ class MainWindow(QMainWindow):
             save_json_action.setText(tr("Save WK-6500 Control Snapshot"))
             save_action.setEnabled(False)
             tools_menu.setEnabled(False)
-            experimental_menu.setEnabled(False)
+            if self.expert_mode_enabled:
+                experimental_menu.setEnabled(False)
 
         if not GuiHelper.has_user_memory():
             upload_tone_action.setEnabled(False)

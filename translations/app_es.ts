@@ -1982,6 +1982,430 @@
       <source>Audio processing: {}. Adjust its parameters with the controls.</source>
       <translation>Procesamiento de audio: {}. Los controles permiten ajustar sus parámetros.</translation>
     </message>
+    <message>
+      <source>User storage</source>
+      <translation>Memoria de usuario</translation>
+    </message>
+    <message>
+      <source>Stored data type</source>
+      <translation>Tipo de datos guardados</translation>
+    </message>
+    <message>
+      <source>User tone</source>
+      <translation>Tono de usuario</translation>
+    </message>
+    <message>
+      <source>User DSP</source>
+      <translation>DSP de usuario</translation>
+    </message>
+    <message>
+      <source>User slot</source>
+      <translation>Posición de usuario</translation>
+    </message>
+    <message>
+      <source>Read slot metadata</source>
+      <translation>Leer metadatos de la posición</translation>
+    </message>
+    <message>
+      <source>Back up slot…</source>
+      <translation>Crear copia de la posición…</translation>
+    </message>
+    <message>
+      <source>Restore slot from backup…</source>
+      <translation>Restaurar posición desde una copia…</translation>
+    </message>
+    <message>
+      <source>Stored-slot transfer result</source>
+      <translation>Resultado de la transferencia de la posición</translation>
+    </message>
+    <message>
+      <source>Save slot backup</source>
+      <translation>Guardar copia de la posición</translation>
+    </message>
+    <message>
+      <source>Choose source backup</source>
+      <translation>Elegir copia de origen</translation>
+    </message>
+    <message>
+      <source>Save destination before restore</source>
+      <translation>Guardar destino antes de restaurar</translation>
+    </message>
+    <message>
+      <source>Restore user slot</source>
+      <translation>Restaurar posición de usuario</translation>
+    </message>
+    <message>
+      <source>Restore slot {} from the selected backup? The destination is backed up first, then overwritten. The transfer is experimental and has not been hardware verified.</source>
+      <translation>¿Restaurar la posición {} desde la copia elegida? Primero se guardará una copia del destino y después se sobrescribirá. La transferencia es experimental y no se ha comprobado con el teclado.</translation>
+    </message>
+    <message>
+      <source>Experimental stored-slot transfers. Close other MIDI applications first. A restore backs up the destination before writing and checks it afterward. Do not disconnect the keyboard or close the app during a transfer.</source>
+      <translation>Transferencias experimentales de posiciones guardadas. Cierre primero otras aplicaciones MIDI. La restauración guarda una copia del destino antes de escribir y lo comprueba después. No desconecte el teclado ni cierre la aplicación durante la transferencia.</translation>
+    </message>
+    <message>
+      <source>Unable to start transfer: {}</source>
+      <translation>No se pudo iniciar la transferencia: {}</translation>
+    </message>
+    <message>
+      <source>Transfer in progress; do not disconnect the keyboard or close the app.</source>
+      <translation>Transferencia en curso; no desconecte el teclado ni cierre la aplicación.</translation>
+    </message>
+    <message>
+      <source>Transfer completed.</source>
+      <translation>Transferencia completada.</translation>
+    </message>
+    <message>
+      <source>Transfer failed: {}</source>
+      <translation>Falló la transferencia: {}</translation>
+    </message>
+    <message>
+      <source>Transfer in progress</source>
+      <translation>Transferencia en curso</translation>
+    </message>
+    <message>
+      <source>Wait for the stored-slot transfer to finish.</source>
+      <translation>Espere a que termine la transferencia de la posición.</translation>
+    </message>
+    <message>
+      <source>WK-6500 Live Controls</source>
+      <translation>Controles en vivo WK-6500</translation>
+    </message>
+    <message>
+      <source>MIDI channel</source>
+      <translation>Canal MIDI</translation>
+    </message>
+    <message>
+      <source>Filter Cutoff</source>
+      <translation>Frecuencia de corte</translation>
+    </message>
+    <message>
+      <source>Expression</source>
+      <translation>Expresión</translation>
+    </message>
+    <message>
+      <source>Modulation</source>
+      <translation>Modulación</translation>
+    </message>
+    <message>
+      <source>Tone bank MSB</source>
+      <translation>Banco de tono MSB</translation>
+    </message>
+    <message>
+      <source>Tone program</source>
+      <translation>Programa de tono</translation>
+    </message>
+    <message>
+      <source>Select Tone</source>
+      <translation>Seleccionar tono</translation>
+    </message>
+    <message>
+      <source>Keyboard output channel</source>
+      <translation>Canal de salida del teclado</translation>
+    </message>
+    <message>
+      <source>Route keyboard notes to selected Group B channel</source>
+      <translation>Enviar notas del teclado al canal seleccionado del Grupo B</translation>
+    </message>
+    <message>
+      <source>First disable Local Control on the keyboard. Enable only with the keyboard's own MIDI ports. Disable routing before changing ports.</source>
+      <translation>Primero desactive Local Control en el teclado. Use solo los puertos MIDI del teclado. Desactive el enrutamiento antes de cambiar de puertos.</translation>
+    </message>
+    <message>
+      <source>DSP line enabled</source>
+      <translation>Línea DSP activada</translation>
+    </message>
+    <message>
+      <source>DSP parameter reference</source>
+      <translation>Referencia de parámetros DSP</translation>
+    </message>
+    <message>
+      <source>Select a DSP reference (does not change the keyboard)</source>
+      <translation>Seleccione una referencia DSP (no cambia el teclado)</translation>
+    </message>
+    <message>
+      <source>Select a DSP reference (does not change the file)</source>
+      <translation>Seleccione una referencia DSP (no cambia el archivo)</translation>
+    </message>
+    <message>
+      <source>Show candidate tone values (unverified)</source>
+      <translation>Mostrar valores de tono propuestos (sin verificar)</translation>
+    </message>
+    <message>
+      <source>Opt-in candidate interpretation. Out-of-range bytes stay raw; meanings are not hardware verified.</source>
+      <translation>Interpretación opcional. Los bytes fuera de rango permanecen sin procesar; su significado no está verificado en el instrumento.</translation>
+    </message>
+    <message>
+      <source>Candidate interpretation; not verified on WK-6500.</source>
+      <translation>Interpretación propuesta; no verificada en WK-6500.</translation>
+    </message>
+    <message>
+      <source>Raw native byte; no candidate conversion applied.</source>
+      <translation>Byte nativo sin conversión propuesta.</translation>
+    </message>
+    <message>
+      <source>Name is a manual reference only. Native byte scaling and WK-6500 compatibility are unverified.</source>
+      <translation>El nombre es solo una referencia del manual. La escala del byte nativo y la compatibilidad WK-6500 no están verificadas.</translation>
+    </message>
+    <message>
+      <source>Live MIDI</source>
+      <translation>MIDI en vivo</translation>
+    </message>
+    <message>
+      <source>Experimental TN7/DS7</source>
+      <translation>TN7/DS7 experimental</translation>
+    </message>
+    <message>
+      <source>Experimental SysEx</source>
+      <translation>SysEx experimental</translation>
+    </message>
+    <message>
+      <source>Experimental raw SysEx. Addresses and their effects are not verified on WK-6500. Read first. A write changes device state; stored-slot writes are blocked. The model name is checked before every operation.</source>
+      <translation>SysEx experimental. Las direcciones y sus efectos no están verificados en WK-6500. Lea primero. Una escritura cambia el estado del instrumento; las escrituras en ranuras guardadas están bloqueadas. Se comprueba el modelo antes de cada operación.</translation>
+    </message>
+    <message>
+      <source>Documented and candidate addresses</source>
+      <translation>Direcciones documentadas y propuestas</translation>
+    </message>
+    <message>
+      <source>Custom address</source>
+      <translation>Dirección personalizada</translation>
+    </message>
+    <message>
+      <source>Model name</source>
+      <translation>Nombre del modelo</translation>
+    </message>
+    <message>
+      <source>General register</source>
+      <translation>Registro general</translation>
+    </message>
+    <message>
+      <source>Patch DSP number (candidate)</source>
+      <translation>Número DSP del patch (propuesto)</translation>
+    </message>
+    <message>
+      <source>Part tone number (candidate)</source>
+      <translation>Número de tono de parte (propuesto)</translation>
+    </message>
+    <message>
+      <source>Tone attack (candidate)</source>
+      <translation>Ataque de tono (propuesto)</translation>
+    </message>
+    <message>
+      <source>Tone cutoff (candidate)</source>
+      <translation>Corte de tono (propuesto)</translation>
+    </message>
+    <message>
+      <source>DSP algorithm (candidate)</source>
+      <translation>Algoritmo DSP (propuesto)</translation>
+    </message>
+    <message>
+      <source>DSP parameter array (candidate)</source>
+      <translation>Arreglo de parámetros DSP (propuesto)</translation>
+    </message>
+    <message>
+      <source>Address reference</source>
+      <translation>Referencia de dirección</translation>
+    </message>
+    <message>
+      <source>Memory</source>
+      <translation>Memoria</translation>
+    </message>
+    <message>
+      <source>Parameter set</source>
+      <translation>Conjunto de parámetros</translation>
+    </message>
+    <message>
+      <source>Parameter ID</source>
+      <translation>ID de parámetro</translation>
+    </message>
+    <message>
+      <source>Array index</source>
+      <translation>Índice del arreglo</translation>
+    </message>
+    <message>
+      <source>Array count</source>
+      <translation>Cantidad de elementos</translation>
+    </message>
+    <message>
+      <source>Block index {} (high to low)</source>
+      <translation>Índice de bloque {} (de mayor a menor)</translation>
+    </message>
+    <message>
+      <source>Block indexes 3, 2, 1, 0</source>
+      <translation>Índices de bloque 3, 2, 1, 0</translation>
+    </message>
+    <message>
+      <source>Write data in hexadecimal</source>
+      <translation>Datos de escritura en hexadecimal</translation>
+    </message>
+    <message>
+      <source>Write data (hexadecimal)</source>
+      <translation>Datos de escritura (hexadecimal)</translation>
+    </message>
+    <message>
+      <source>Read parameter</source>
+      <translation>Leer parámetro</translation>
+    </message>
+    <message>
+      <source>Write parameter</source>
+      <translation>Escribir parámetro</translation>
+    </message>
+    <message>
+      <source>WK-6500 SysEx result</source>
+      <translation>Resultado SysEx WK-6500</translation>
+    </message>
+    <message>
+      <source>Checking WK-6500 model name…</source>
+      <translation>Comprobando el modelo WK-6500…</translation>
+    </message>
+    <message>
+      <source>MIDI send failed: {} </source>
+      <translation>Falló el envío MIDI: {} </translation>
+    </message>
+    <message>
+      <source>MIDI send failed; operation cancelled.</source>
+      <translation>Falló el envío MIDI; operación cancelada.</translation>
+    </message>
+    <message>
+      <source>Invalid model-name response; operation cancelled.</source>
+      <translation>Respuesta de modelo inválida; operación cancelada.</translation>
+    </message>
+    <message>
+      <source>The responding device is not WK-6500; operation cancelled.</source>
+      <translation>El instrumento que responde no es WK-6500; operación cancelada.</translation>
+    </message>
+    <message>
+      <source>IPS sent; device acceptance is not acknowledged.</source>
+      <translation>IPS enviado; no hay confirmación de aceptación del instrumento.</translation>
+    </message>
+    <message>
+      <source>Response data: {} </source>
+      <translation>Datos recibidos: {} </translation>
+    </message>
+    <message>
+      <source>Timed out; no matching response was confirmed.</source>
+      <translation>Tiempo agotado; no se confirmó una respuesta correspondiente.</translation>
+    </message>
+    <message>
+      <source>Open TN7/DS7</source>
+      <translation>Abrir TN7/DS7</translation>
+    </message>
+    <message>
+      <source>Save copy</source>
+      <translation>Guardar copia</translation>
+    </message>
+    <message>
+      <source>Import DSP</source>
+      <translation>Importar DSP</translation>
+    </message>
+    <message>
+      <source>Export DSP image</source>
+      <translation>Exportar imagen DSP</translation>
+    </message>
+    <message>
+      <source>Export DS7 from template</source>
+      <translation>Exportar DS7 desde plantilla</translation>
+    </message>
+    <message>
+      <source>Choose DS7 template</source>
+      <translation>Elegir plantilla DS7</translation>
+    </message>
+    <message>
+      <source>Compare bulk backup</source>
+      <translation>Comparar respaldo MIDI</translation>
+    </message>
+    <message>
+      <source>Payload alignment</source>
+      <translation>Alineación de datos</translation>
+    </message>
+    <message>
+      <source>Bulk offset aligned with native byte zero (negative skips native bytes):</source>
+      <translation>Desplazamiento MIDI alineado con el byte nativo cero (negativo omite bytes nativos):</translation>
+    </message>
+    <message>
+      <source>Compared {} bytes; native unmatched: {}; bulk unmatched: {}.</source>
+      <translation>Bytes comparados: {}; bytes nativos sin comparar: {}; bytes MIDI sin comparar: {}.</translation>
+    </message>
+    <message>
+      <source>No differences in the overlapping region.</source>
+      <translation>No hay diferencias en la región superpuesta.</translation>
+    </message>
+    <message>
+      <source>No native file loaded</source>
+      <translation>No hay archivo nativo abierto</translation>
+    </message>
+    <message>
+      <source>Tone name</source>
+      <translation>Nombre del tono</translation>
+    </message>
+    <message>
+      <source>DSP name</source>
+      <translation>Nombre del DSP</translation>
+    </message>
+    <message>
+      <source>Experimental offline format editing: WK-6500 compatibility and checksums are not verified. Values default to raw bytes; optional candidate interpretations are unverified. Save a separate copy and retain your original.</source>
+      <translation>Edición experimental sin conexión: no se han verificado la compatibilidad WK-6500 ni las sumas de comprobación. Por defecto se muestran bytes sin procesar; las interpretaciones opcionales no están verificadas. Guarde una copia y conserve el original.</translation>
+    </message>
+    <message>
+      <source>Open WK-6500 Control Snapshot</source>
+      <translation>Abrir instantánea de controles WK-6500</translation>
+    </message>
+    <message>
+      <source>Save WK-6500 Control Snapshot</source>
+      <translation>Guardar instantánea de controles WK-6500</translation>
+    </message>
+    <message>
+      <source>Unable to open snapshot</source>
+      <translation>No se pudo abrir la instantánea</translation>
+    </message>
+    <message>
+      <source>Unable to save snapshot</source>
+      <translation>No se pudo guardar la instantánea</translation>
+    </message>
+    <message>
+      <source>No changed or received control values</source>
+      <translation>No hay valores de control cambiados ni recibidos</translation>
+    </message>
+    <message>
+      <source>Change a control or receive a value before saving a snapshot.</source>
+      <translation>Cambie un control o reciba un valor antes de guardar una instantánea.</translation>
+    </message>
+    <message>
+      <source>Select the WK-6500 MIDI output in Settings. Changes are sent to the selected MIDI channel. Values are MIDI bytes (0–127); 64 is neutral for the first six controls. Values update when the keyboard sends changes; the initial values are not read. Snapshots save changed or received values, not a complete tone.</source>
+      <translation>Seleccione la salida MIDI del WK-6500 en Configuración. Los cambios se envían al canal MIDI seleccionado. Los valores son bytes MIDI (0–127); 64 es neutro para los primeros seis controles. Los valores se actualizan si el teclado envía cambios; los valores iniciales no se leen. Las instantáneas guardan valores cambiados o recibidos, no un tono completo.</translation>
+    </message>
+    <message>
+      <source>DSP Parameter 1</source>
+      <translation>Parámetro DSP 1</translation>
+    </message>
+    <message>
+      <source>DSP Parameter 2</source>
+      <translation>Parámetro DSP 2</translation>
+    </message>
+    <message>
+      <source>DSP Parameter 3</source>
+      <translation>Parámetro DSP 3</translation>
+    </message>
+    <message>
+      <source>DSP Parameter 4</source>
+      <translation>Parámetro DSP 4</translation>
+    </message>
+    <message>
+      <source>DSP Parameter 5</source>
+      <translation>Parámetro DSP 5</translation>
+    </message>
+    <message>
+      <source>DSP Parameter 6</source>
+      <translation>Parámetro DSP 6</translation>
+    </message>
+    <message>
+      <source>DSP Parameter 7</source>
+      <translation>Parámetro DSP 7</translation>
+    </message>
+    <message>
+      <source>DSP Parameter 8</source>
+      <translation>Parámetro DSP 8</translation>
+    </message>
   </context>
   <context>
     <name>DSPDescriptions</name>
