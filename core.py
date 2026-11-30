@@ -50,6 +50,7 @@ class Core(QObject):
     wk6500_control_signal = Signal(int, int, int)
     wk6500_program_signal = Signal(int, int)
     wk6500_performance_signal = Signal(object)
+    wk6500_sysex_signal = Signal(object)
     synchronize_tone_signal = Signal()
     status_msg_signal = Signal(str, int)
 

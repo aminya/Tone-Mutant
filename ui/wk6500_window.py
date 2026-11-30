@@ -8,6 +8,7 @@ from models.parameter import Parameter
 from ui.gui_helper import GuiHelper
 from ui.i18n import tr
 from ui.wk6500_native_editor import WK6500NativeEditor
+from ui.wk6500_parameter_panel import WK6500ParameterPanel
 
 
 # 07H MIDI Implementation, sections 10.11–10.18. Values are MIDI bytes.
@@ -62,6 +63,11 @@ class WK6500Window(QWidget):
         tabs = QTabWidget(self)
         tabs.addTab(scroll, tr("Live MIDI"))
         tabs.addTab(WK6500NativeEditor(self), tr("Experimental TN7/DS7"))
+        self.parameter_panel = WK6500ParameterPanel(self.send_message, self)
+        parameter_scroll = QScrollArea(self)
+        parameter_scroll.setWidgetResizable(True)
+        parameter_scroll.setWidget(self.parameter_panel)
+        tabs.addTab(parameter_scroll, tr("Experimental SysEx"))
         layout.addWidget(tabs)
         self.channel = QComboBox(self)
         self.channel.setAccessibleName(tr("MIDI channel"))

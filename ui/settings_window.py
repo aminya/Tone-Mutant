@@ -115,6 +115,7 @@ class SettingsWindow(QWidget):
         """Apply the settings and update the configuration file."""
         # Release routed notes while the old output is still open.
         self.core.main_window.wk6500_panel.loopback.setChecked(False)
+        self.core.main_window.wk6500_panel.parameter_panel.cancel_pending()
         # Preserve preferences changed while this window was open.
         self.cfg.read(constants.CONFIG_FILENAME, encoding="utf-8")
         is_synth_model_changed = self.synthesizer_model != self.synthesizer_model_combo.currentData()
