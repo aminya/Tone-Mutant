@@ -8,6 +8,7 @@ from models.parameter import DspParameter
 CTX_3000_5000: Final[str] = "CT-X3000/5000"
 CTX_8000IN_9000IN: Final[str] = "CT-X8000IN/9000IN"
 CTX_700_800: Final[str] = "CT-X700/800"
+WK_6500: Final[str] = "WK-6500"
 
 CONFIG_FILENAME: Final[str] = "config.cfg"
 DEFAULT_SYNTH_MODEL: Final[str] = CTX_3000_5000

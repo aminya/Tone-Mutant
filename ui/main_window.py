@@ -7,7 +7,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QMainWindow, QSplitter, QStatusBar, QTextBrowser, QWidget, QMenu, QMenuBar, \
     QToolBar, QCheckBox, QLineEdit, QApplication
 
-from constants.constants import HOW_TO_SAVE_TONE, CALIBRATION_TONES
+from constants.constants import HOW_TO_SAVE_TONE, CALIBRATION_TONES, WK_6500
 from core import Core
 from models.instrument import Instrument
 from ui.central_widget import CentralWidget
@@ -22,6 +22,7 @@ from ui.settings_window import SettingsWindow
 from ui.top_widget_mixer import TopWidgetMixer
 from ui.upload_tone_window import UploadToneWindow
 from ui.user_tone_manager_window import UserToneManagerWindow
+from ui.wk6500_window import WK6500Window
 from utils.file_operations import FileOperations
 from utils.bidi import has_rtl_text, isolate_latin_in_rtl
 from utils.utils import resource_path
@@ -84,12 +85,14 @@ class MainWindow(QMainWindow):
         self.overlay.setStyleSheet("background-color: rgba(255, 255, 255, 180);")  # Light gray
         self.overlay.setGeometry(0, 0, self.width(), self.height())
         self.overlay.setVisible(False)  # Hidden by default
+        self.apply_device_mode()
 
         # Initialize tone synchronization
         self.core.synchronize_tone_with_synth()
 
     def reload_menu_bar(self):
         self.menu_bar = QMenuBar(self)
+        is_wk6500 = self.core.tone.synthesizer_model == WK_6500
 
         open_json_action = QAction(QIcon(resource_path('resources/open.png')), tr("Open Tone (JSON)"), self)
         open_json_action.setShortcut("Ctrl+O")
@@ -180,6 +183,12 @@ class MainWindow(QMainWindow):
             experimental_menu.addMenu(calibration_tone_menu)
             self.menu_bar.addMenu(experimental_menu)
 
+        if is_wk6500:
+            for action in (open_json_action, save_json_action, save_action):
+                action.setEnabled(False)
+            tools_menu.setEnabled(False)
+            experimental_menu.setEnabled(False)
+
         if not GuiHelper.has_user_memory():
             upload_tone_action.setEnabled(False)
             rename_tone_action.setEnabled(False)
@@ -255,6 +264,7 @@ class MainWindow(QMainWindow):
         # Toolbar buttons are also reachable through the menu with Alt.
         self.actions_menu = QMenu(tr("&Actions"), self)
         self.control_actions = [refresh_action, random_tone_action, random_name_action]
+        self.main_toolbar = toolbar
         self.actions_menu.addActions(self.control_actions)
         self.menu_bar.addMenu(self.actions_menu)
 
@@ -281,6 +291,9 @@ class MainWindow(QMainWindow):
             self.addAction(action)
 
     def _focus_region(self, step):
+        if self.core.tone.synthesizer_model == WK_6500:
+            self.wk6500_panel.channel.setFocus(Qt.ShortcutFocusReason)
+            return
         regions = [self.top_widget.tone_name_input,
                    self.central_widget.tab_widget.tabBar(),
                    self.right_tab_widget.tabBar()]
@@ -306,7 +319,10 @@ class MainWindow(QMainWindow):
                     return
             except RuntimeError:
                 pass  # A parameter panel may have been rebuilt since F8.
-            self.central_widget.tab_widget.tabBar().setFocus(Qt.ShortcutFocusReason)
+            if self.core.tone.synthesizer_model == WK_6500:
+                self.wk6500_panel.channel.setFocus(Qt.ShortcutFocusReason)
+            else:
+                self.central_widget.tab_widget.tabBar().setFocus(Qt.ShortcutFocusReason)
 
     def _setup_layout(self):
         self.central_widget.layout().setContentsMargins(10, 10, 0, 10)
@@ -318,10 +334,23 @@ class MainWindow(QMainWindow):
 
         splitter = QSplitter(self)
         splitter.addWidget(self.central_widget)
+        self.wk6500_panel = WK6500Window(self.core.midi_service.send_custom_midi_msg, self)
+        splitter.addWidget(self.wk6500_panel)
         splitter.addWidget(self.right_dock)
         splitter.setStretchFactor(0, 1)
-        splitter.setStretchFactor(1, 3)
+        splitter.setStretchFactor(1, 1)
+        splitter.setStretchFactor(2, 3)
         self.setCentralWidget(splitter)
+
+    def apply_device_mode(self):
+        is_wk6500 = self.core.tone.synthesizer_model == WK_6500
+        self.core.autosync_timer.stop()
+        self.central_widget.setVisible(not is_wk6500)
+        self.wk6500_panel.setVisible(is_wk6500)
+        self.top_dock.setVisible(not is_wk6500)
+        self.main_toolbar.setEnabled(not is_wk6500)
+        for action in self.control_actions:
+            action.setEnabled(not is_wk6500)
 
     def show_settings(self):
         self.settings_window = SettingsWindow(self)

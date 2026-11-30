@@ -37,6 +37,10 @@ class MidiService:
     __lock = threading.Lock()
     IS_DEBUG_MODE = False
 
+    def is_wk6500(self):
+        tone = getattr(self.core, "tone", None)
+        return getattr(tone, "synthesizer_model", None) == constants.WK_6500
+
     @staticmethod
     def get_instance():
         if MidiService.__instance is None:
@@ -118,10 +122,14 @@ class MidiService:
             raise Exception("Unable to open MIDI port. Please check the MIDI settings.")
 
     def provide_midi_ports(self):
+        if self.is_wk6500():
+            raise ValueError("CT-X tone transfers are not supported for WK-6500")
         self.check_and_reopen_midi_ports()
         return self.midi_in, self.midi_out
 
     def send_sysex(self, sysex_hex_str: str):
+        if self.is_wk6500():
+            raise ValueError("CT-X SysEx is not supported for WK-6500")
         self.lock.lockForWrite()
         try:
             self.check_and_reopen_midi_ports()
@@ -135,6 +143,9 @@ class MidiService:
         time.sleep(0.01)
 
     def send_custom_midi_msg(self, msg_str: str):
+        if (self.is_wk6500() and
+                bytes.fromhex(msg_str).startswith(bytes.fromhex("F0 44 19 01"))):
+            raise ValueError("CT-X SysEx is not supported for WK-6500")
         self.lock.lockForWrite()
         try:
             self.check_and_reopen_midi_ports()
