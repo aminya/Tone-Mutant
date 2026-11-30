@@ -226,6 +226,14 @@ class MidiService:
         message, deltatime = message
         if not message:
             return
+        if self.is_wk6500():
+            if (len(message) == 3 and 0xB0 <= message[0] <= 0xBF and
+                    all(0 <= byte < 128 for byte in message[1:])):
+                self.core.wk6500_control_signal.emit(message[0] & 0x0F, message[1], message[2])
+            elif len(message) == 2 and 0xC0 <= message[0] <= 0xCF and 0 <= message[1] < 128:
+                self.core.wk6500_program_signal.emit(message[0] & 0x0F, message[1])
+            self.log("[MIDI IN] ", message)
+            return
         if message[0] == SYSEX_FIRST_BYTE:
             if (len(message) < 3 or message[-1] != 0xF7 or
                     any(not 0 <= byte < 128 for byte in message[1:-1])):

@@ -47,6 +47,8 @@ class Core(QObject):
     error_message_signal = Signal(str)
     autosync_request_signal = Signal(int)
     raw_parameter_signal = Signal(int, int, object)
+    wk6500_control_signal = Signal(int, int, int)
+    wk6500_program_signal = Signal(int, int)
     synchronize_tone_signal = Signal()
     status_msg_signal = Signal(str, int)
 
