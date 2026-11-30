@@ -58,6 +58,7 @@ class MidiService:
             self.lock = QReadWriteLock()
             self.bank_select_msg_queue = deque()
             self.active_sync_job_count = 0
+            self.external_transfer_active = False
 
             self.midi_in = None
             self.midi_out = None
@@ -82,6 +83,8 @@ class MidiService:
             self.open_midi_ports()
 
     def open_midi_ports(self):
+        if getattr(self, "external_transfer_active", False):
+            raise RuntimeError("MIDI ports are reserved for a WK-6500 transfer")
         self.close_midi_ports()
         self.midi_in = rtmidi2.MidiIn()
         self.midi_out = rtmidi2.MidiOut()
@@ -115,11 +118,40 @@ class MidiService:
         self.input_open = self.output_open = False
 
     def check_and_reopen_midi_ports(self):
+        if getattr(self, "external_transfer_active", False):
+            raise RuntimeError("MIDI ports are reserved for a WK-6500 transfer")
         if not self.output_open or not self.input_open:
             self.close_midi_ports()
             self.open_midi_ports()
         if not self.output_open or not self.input_open:
             raise Exception("Unable to open MIDI port. Please check the MIDI settings.")
+
+    def begin_external_transfer(self):
+        if not self.is_wk6500():
+            raise RuntimeError("External transfer requires WK-6500 mode")
+        self.lock.lockForWrite()
+        try:
+            if self.external_transfer_active:
+                raise RuntimeError("A WK-6500 transfer is already in progress")
+            self.external_transfer_active = True
+            try:
+                self.close_midi_ports()
+            except Exception:
+                self.external_transfer_active = False
+                raise
+        finally:
+            self.lock.unlock()
+
+    def end_external_transfer(self, reopen=True):
+        self.lock.lockForWrite()
+        try:
+            if not self.external_transfer_active:
+                return
+            self.external_transfer_active = False
+            if reopen:
+                self.open_midi_ports()
+        finally:
+            self.lock.unlock()
 
     def provide_midi_ports(self):
         if self.is_wk6500():

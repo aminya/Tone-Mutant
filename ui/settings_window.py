@@ -113,6 +113,9 @@ class SettingsWindow(QWidget):
 
     def _apply_settings(self):
         """Apply the settings and update the configuration file."""
+        if getattr(self.core.midi_service, "external_transfer_active", False):
+            QMessageBox.warning(self, tr("Transfer in progress"), tr("Wait for the stored-slot transfer to finish."))
+            return
         # Release routed notes while the old output is still open.
         self.core.main_window.wk6500_panel.loopback.setChecked(False)
         self.core.main_window.wk6500_panel.parameter_panel.cancel_pending()

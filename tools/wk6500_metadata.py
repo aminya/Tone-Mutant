@@ -56,6 +56,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=int, required=True)
     parser.add_argument("--output", type=int, required=True)
+    parser.add_argument("--input-name", help="Require the input index to retain this exact name")
+    parser.add_argument("--output-name", help="Require the output index to retain this exact name")
     parser.add_argument("--kind", choices=("tone", "dsp"), required=True)
     parser.add_argument("--slot", type=int, required=True, help="User slot number, starting at 1")
     parser.add_argument("--timeout", type=float, default=1.0)
@@ -63,10 +65,11 @@ def main() -> int:
     category = 3 if args.kind == "tone" else 19
     if not 1 <= args.slot <= (10 if category == 3 else 100) or not 0.1 <= args.timeout <= 10:
         parser.error("Invalid slot or timeout")
-    identity = run_probe(args.input, args.output, discovery_queries(0, 0, 16)[:1], args.timeout)
+    identity = run_probe(args.input, args.output, discovery_queries(0, 0, 16)[:1], args.timeout,
+                         args.input_name, args.output_name)
     if identity.get("stopped"):
         raise RuntimeError(identity["stopped"])
-    connection = MidiConnection(args.input, args.output)
+    connection = MidiConnection(args.input, args.output, args.input_name, args.output_name)
     events = []
     try:
         commands = metadata_sequence(category, 2, args.slot - 1)

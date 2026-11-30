@@ -337,6 +337,7 @@ class MainWindow(QMainWindow):
         splitter = QSplitter(self)
         splitter.addWidget(self.central_widget)
         self.wk6500_panel = WK6500Window(self.core.midi_service.send_custom_midi_msg, self)
+        self.wk6500_panel.storage_panel.busy_changed.connect(self._set_storage_busy)
         self.core.wk6500_control_signal.connect(self.wk6500_panel.receive_control)
         self.core.wk6500_program_signal.connect(self.wk6500_panel.receive_program)
         self.core.wk6500_performance_signal.connect(self.wk6500_panel.receive_performance)
@@ -347,6 +348,11 @@ class MainWindow(QMainWindow):
         splitter.setStretchFactor(1, 1)
         splitter.setStretchFactor(2, 3)
         self.setCentralWidget(splitter)
+
+    def _set_storage_busy(self, busy):
+        self.menu_bar.setEnabled(not busy)
+        self.right_dock.setEnabled(not busy)
+        self.wk6500_panel.set_storage_busy(busy)
 
     def apply_device_mode(self):
         is_wk6500 = self.core.tone.synthesizer_model == WK_6500
@@ -453,6 +459,9 @@ class MainWindow(QMainWindow):
         self.close()
 
     def closeEvent(self, event):
+        if self.wk6500_panel.storage_panel.busy:
+            event.ignore()
+            return
         self.wk6500_panel.loopback.setChecked(False)
         self.wk6500_panel.parameter_panel.cancel_pending()
         self.core.shutdown()

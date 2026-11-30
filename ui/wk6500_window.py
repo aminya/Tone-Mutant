@@ -9,6 +9,7 @@ from ui.gui_helper import GuiHelper
 from ui.i18n import tr
 from ui.wk6500_native_editor import WK6500NativeEditor
 from ui.wk6500_parameter_panel import WK6500ParameterPanel
+from ui.wk6500_storage_panel import WK6500StoragePanel
 
 
 # 07H MIDI Implementation, sections 10.11–10.18. Values are MIDI bytes.
@@ -60,7 +61,7 @@ class WK6500Window(QWidget):
         content = QWidget(scroll)
         form = QFormLayout(content)
         scroll.setWidget(content)
-        tabs = QTabWidget(self)
+        tabs = self.tabs = QTabWidget(self)
         tabs.addTab(scroll, tr("Live MIDI"))
         tabs.addTab(WK6500NativeEditor(self), tr("Experimental TN7/DS7"))
         self.parameter_panel = WK6500ParameterPanel(self.send_message, self)
@@ -68,6 +69,12 @@ class WK6500Window(QWidget):
         parameter_scroll.setWidgetResizable(True)
         parameter_scroll.setWidget(self.parameter_panel)
         tabs.addTab(parameter_scroll, tr("Experimental SysEx"))
+        self.storage_panel = None
+        if parent is not None and hasattr(parent, "core"):
+            self.storage_panel = WK6500StoragePanel(
+                parent.core.midi_service, self, before_transfer=self.prepare_storage_transfer
+            )
+            tabs.addTab(self.storage_panel, tr("User storage"))
         layout.addWidget(tabs)
         self.channel = QComboBox(self)
         self.channel.setAccessibleName(tr("MIDI channel"))
@@ -124,6 +131,15 @@ class WK6500Window(QWidget):
         self.dsp_schema.currentIndexChanged.connect(self.update_dsp_labels)
         for controller in (0x10, 0x11, 0x12, 0x13, 0x50, 0x51, 0x52, 0x53):
             self.controls[controller].valueChanged.connect(self.update_dsp_labels)
+
+    def prepare_storage_transfer(self):
+        self.loopback.setChecked(False)
+        self.parameter_panel.cancel_pending()
+
+    def set_storage_busy(self, busy):
+        storage_index = self.tabs.indexOf(self.storage_panel)
+        for index in range(self.tabs.count()):
+            self.tabs.setTabEnabled(index, not busy or index == storage_index)
 
     def update_dsp_labels(self):
         selected = self.dsp_schema.currentData()
