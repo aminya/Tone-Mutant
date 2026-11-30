@@ -15,7 +15,9 @@ class NativeToneTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             report = Path(directory) / "report.json"
             subprocess.run([sys.executable, "main.py", "--self-test", str(report)], check=True, timeout=30)
-            self.assertTrue(json.loads(report.read_text(encoding="utf-8"))["wk6500_mode"])
+            data = json.loads(report.read_text(encoding="utf-8"))
+            self.assertTrue(data["wk6500_mode"])
+            self.assertTrue(data["wk6500_sysex_ui"])
 
     def test_tone_round_trip_and_edit_preserve_header_unknown_and_trailer(self):
         header = bytearray(276)

@@ -58,8 +58,12 @@ def run_selftest(output):
                 header[:4], header[12] = b"TN7F", 84
                 editor.set_image(NativeImage.parse(bytes(header + bytearray(84))))
                 assert editor.image.kind == "TN7"
+                parameter_panel = window.wk6500_panel.parameter_panel
+                assert parameter_panel.presets.count() == 9
+                assert not parameter_panel.timer.isActive()
                 assert not NoMidi.sent
-                report.update(ok=True, tabs=tabs, wk6500_mode=True, midi_messages_sent=len(NoMidi.sent),
+                report.update(ok=True, tabs=tabs, wk6500_mode=True, wk6500_sysex_ui=True,
+                              midi_messages_sent=len(NoMidi.sent),
                               experimental_rows=panel.experimental_page.table.rowCount())
             except Exception:
                 report["error"] = traceback.format_exc()

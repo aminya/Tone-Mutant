@@ -147,6 +147,7 @@ class MidiService:
                 bytes.fromhex(msg_str).startswith(bytes.fromhex("F0 44 19 01"))):
             raise ValueError("CT-X SysEx is not supported for WK-6500")
         self.lock.lockForWrite()
+        sent = False
         try:
             self.check_and_reopen_midi_ports()
             msg_hex: str = format_as_nice_hex(msg_str)
@@ -155,12 +156,14 @@ class MidiService:
             if not self.is_wk6500():
                 self.active_sync_job_count = self.active_sync_job_count + 1
             self.midi_out.send_message(list(bytes.fromhex(msg_str)))
+            sent = True
         except Exception as e:
             self.core.show_error_msg(str(e))
         finally:
             self.lock.unlock()
         if not self.is_wk6500():
             time.sleep(0.01)
+        return sent
 
     def request_tone_name(self):
         size = size_to_lsb_msb(Size.TONE_NAME)
@@ -229,6 +232,9 @@ class MidiService:
         if not message:
             return
         if self.is_wk6500():
+            if (len(message) >= 7 and message[:5] == [0xF0, 0x44, 0x16, 0x02, 0x7F] and
+                    message[-1] == 0xF7 and all(0 <= byte < 128 for byte in message[1:-1])):
+                self.core.wk6500_sysex_signal.emit(message)
             if len(message) == 3 and 0x80 <= message[0] <= 0xEF:
                 self.core.wk6500_performance_signal.emit(message)
             if (len(message) == 3 and 0xB0 <= message[0] <= 0xBF and

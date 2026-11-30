@@ -340,6 +340,7 @@ class MainWindow(QMainWindow):
         self.core.wk6500_control_signal.connect(self.wk6500_panel.receive_control)
         self.core.wk6500_program_signal.connect(self.wk6500_panel.receive_program)
         self.core.wk6500_performance_signal.connect(self.wk6500_panel.receive_performance)
+        self.core.wk6500_sysex_signal.connect(self.wk6500_panel.parameter_panel.receive_midi)
         splitter.addWidget(self.wk6500_panel)
         splitter.addWidget(self.right_dock)
         splitter.setStretchFactor(0, 1)
@@ -351,6 +352,7 @@ class MainWindow(QMainWindow):
         is_wk6500 = self.core.tone.synthesizer_model == WK_6500
         if not is_wk6500:
             self.wk6500_panel.loopback.setChecked(False)
+            self.wk6500_panel.parameter_panel.cancel_pending()
         self.core.autosync_timer.stop()
         self.central_widget.setVisible(not is_wk6500)
         self.wk6500_panel.setVisible(is_wk6500)
@@ -446,10 +448,12 @@ class MainWindow(QMainWindow):
 
     def exit_call(self):
         self.wk6500_panel.loopback.setChecked(False)
+        self.wk6500_panel.parameter_panel.cancel_pending()
         self.core.shutdown()
         self.close()
 
     def closeEvent(self, event):
         self.wk6500_panel.loopback.setChecked(False)
+        self.wk6500_panel.parameter_panel.cancel_pending()
         self.core.shutdown()
         super().closeEvent(event)

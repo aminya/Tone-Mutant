@@ -125,6 +125,7 @@ class WK6500ControlsTest(unittest.TestCase):
             wk6500_control_signal = Signal(int, int, int)
             wk6500_program_signal = Signal(int, int)
             wk6500_performance_signal = Signal(object)
+            wk6500_sysex_signal = Signal(object)
 
             def __init__(self):
                 super().__init__()
@@ -138,11 +139,14 @@ class WK6500ControlsTest(unittest.TestCase):
         messages = []
         core.wk6500_control_signal.connect(lambda *args: messages.append(args))
         core.wk6500_program_signal.connect(lambda *args: messages.append(args))
+        core.wk6500_sysex_signal.connect(lambda message: messages.append(tuple(message)))
         service = object.__new__(MidiService)
         service.core = core
         service._process_message(([0xB2, 0x49, 70], 0), None)
         service._process_message(([0xC2, 15], 0), None)
-        self.assertEqual(messages, [(2, 0x49, 70), (2, 15)])
+        sysex = [0xF0, 0x44, 0x16, 0x02, 0x7F, 0x0A, 0, 0, 0, 0, 0xF7]
+        service._process_message((sysex, 0), None)
+        self.assertEqual(messages, [(2, 0x49, 70), (2, 15), tuple(sysex)])
 
     def test_wk_channel_messages_do_not_accumulate_ctx_sync_jobs(self):
         class Core:
@@ -159,5 +163,5 @@ class WK6500ControlsTest(unittest.TestCase):
         service.active_sync_job_count = 0
         service.input_open = service.output_open = True
         service.midi_out = rtmidi2.MidiOut()
-        service.send_custom_midi_msg("90 3C 64")
+        self.assertTrue(service.send_custom_midi_msg("90 3C 64"))
         self.assertEqual(service.active_sync_job_count, 0)
